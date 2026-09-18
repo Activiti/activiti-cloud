@@ -20,6 +20,7 @@ import static org.activiti.cloud.common.messaging.function.router.FunctionRouter
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.springframework.integration.MessageRejectedException;
@@ -39,11 +40,11 @@ public interface FunctionRouterGateway extends Function<Message<?>, FunctionRout
 
     RouteResult forwardTo(@Header(FUNCTION_DESTINATION) String destination, Message<?> message);
 
-    CompletableFuture<RouteResult> forwardToAsync(@Header(FUNCTION_DESTINATION) String destination, Message<?> message);
+    Future<RouteResult> forwardToAsync(@Header(FUNCTION_DESTINATION) String destination, Message<?> message);
 
     RouteResult routeTo(@Header(FUNCTION_DEFINITION) String route, Message<?> message);
 
-    CompletableFuture<RouteResult> routeToAsync(@Header(FUNCTION_DEFINITION) String route, Message<?> message);
+    Future<RouteResult> routeToAsync(@Header(FUNCTION_DEFINITION) String route, Message<?> message);
 
     record RouteResult(Message<?> request, MessageGroup results) {
         public boolean hasErrors() {
