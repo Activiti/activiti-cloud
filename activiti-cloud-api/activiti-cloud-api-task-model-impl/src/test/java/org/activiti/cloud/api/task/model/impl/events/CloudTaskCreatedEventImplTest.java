@@ -20,8 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.impl.TaskImpl;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 public class CloudTaskCreatedEventImplTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
     public void shouldSetFlattenInfoBasedOnEntity() {
@@ -43,5 +46,24 @@ public class CloudTaskCreatedEventImplTest {
         assertThat(taskCreatedEvent.getProcessDefinitionVersion()).isEqualTo(10);
         assertThat(taskCreatedEvent.getBusinessKey()).isEqualTo("businessKey");
         assertThat(taskCreatedEvent.getParentProcessInstanceId()).isEqualTo("rootProcInstId");
+    }
+
+    @Test
+    void shouldOmitActorUsernameFromJsonWhenAbsent() {
+        CloudTaskCreatedEventImpl taskCreatedEvent = new CloudTaskCreatedEventImpl(
+            new TaskImpl("taskId", "my task", Task.TaskStatus.CREATED)
+        );
+
+        assertThat(objectMapper.writeValueAsString(taskCreatedEvent)).doesNotContain("actorUsername");
+    }
+
+    @Test
+    void shouldIncludeActorUsernameInJsonWhenPresent() {
+        CloudTaskCreatedEventImpl taskCreatedEvent = new CloudTaskCreatedEventImpl(
+            new TaskImpl("taskId", "my task", Task.TaskStatus.CREATED)
+        );
+        taskCreatedEvent.setActorUsername("testadmin");
+
+        assertThat(objectMapper.writeValueAsString(taskCreatedEvent)).contains("\"actorUsername\":\"testadmin\"");
     }
 }
