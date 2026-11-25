@@ -15,11 +15,15 @@
  */
 package org.activiti.cloud.api.task.model.impl.events;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.Objects;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.events.TaskRuntimeEvent;
 import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
 
 public abstract class CloudTaskEventImpl extends CloudRuntimeEventImpl<Task, TaskRuntimeEvent.TaskEvents> {
+
+    private String actorUsername;
 
     public CloudTaskEventImpl() {}
 
@@ -41,5 +45,30 @@ public abstract class CloudTaskEventImpl extends CloudRuntimeEventImpl<Task, Tas
     public CloudTaskEventImpl(String id, Long timestamp, Task task) {
         super(id, timestamp, task);
         setFlattenInformation(task);
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String getActorUsername() {
+        return actorUsername;
+    }
+
+    public void setActorUsername(String actorUsername) {
+        this.actorUsername = actorUsername;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof CloudTaskEventImpl other) || !super.equals(obj)) {
+            return false;
+        }
+        return Objects.equals(actorUsername, other.actorUsername);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), actorUsername);
     }
 }

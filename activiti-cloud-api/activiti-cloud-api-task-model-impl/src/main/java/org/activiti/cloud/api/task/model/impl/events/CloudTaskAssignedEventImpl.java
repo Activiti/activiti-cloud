@@ -15,11 +15,15 @@
  */
 package org.activiti.cloud.api.task.model.impl.events;
 
+import java.util.Objects;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.events.TaskRuntimeEvent;
 import org.activiti.cloud.api.task.model.events.CloudTaskAssignedEvent;
 
 public class CloudTaskAssignedEventImpl extends CloudTaskEventImpl implements CloudTaskAssignedEvent {
+
+    private String reason;
+    private String assignmentAction;
 
     public CloudTaskAssignedEventImpl() {}
 
@@ -34,5 +38,39 @@ public class CloudTaskAssignedEventImpl extends CloudTaskEventImpl implements Cl
     @Override
     public TaskRuntimeEvent.TaskEvents getEventType() {
         return TaskRuntimeEvent.TaskEvents.TASK_ASSIGNED;
+    }
+
+    @Override
+    public String getReason() {
+        return reason;
+    }
+
+    public void setReason(String reason) {
+        this.reason = reason;
+    }
+
+    @Override
+    public String getAssignmentAction() {
+        return assignmentAction;
+    }
+
+    public void setAssignmentAction(String assignmentAction) {
+        this.assignmentAction = assignmentAction;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (!(obj instanceof CloudTaskAssignedEventImpl other) || !super.equals(obj)) {
+            return false;
+        }
+        return Objects.equals(reason, other.reason) && Objects.equals(assignmentAction, other.assignmentAction);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(super.hashCode(), reason, assignmentAction);
     }
 }
