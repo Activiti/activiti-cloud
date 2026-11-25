@@ -5120,6 +5120,80 @@
         } ]
       }
     },
+    "/admin/v1/tasks/{taskId}/assignment-history" : {
+      "get" : {
+        "tags" : [ "task-admin-controller" ],
+        "summary" : "Get task assignment history, newest first",
+        "operationId" : "getAssignmentHistory",
+        "parameters" : [ {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/hal+json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskAssignmentHistoryEntity"
+                  }
+                }
+              },
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TaskAssignmentHistoryEntity"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          }
+        },
+        "security" : [ {
+          "oauth" : [ ]
+        } ]
+      }
+    },
     "/admin/v1/tasks/{taskId}/candidate-users" : {
       "get" : {
         "tags" : [ "task-admin-controller" ],
@@ -7611,6 +7685,37 @@
           }
         },
         "title" : "CloudRuntimeEntitySort_ProcessVariables"
+      },
+      "TaskAssignmentHistoryEntity" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "taskId" : {
+            "type" : "string"
+          },
+          "actor" : {
+            "type" : "string"
+          },
+          "previousAssignee" : {
+            "type" : "string"
+          },
+          "newAssignee" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "timestamp" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "title" : "TaskAssignmentHistoryEntity"
       },
       "TaskSearchRequest_ProcessVariables" : {
         "type" : "object",

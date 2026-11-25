@@ -29,12 +29,16 @@ import org.activiti.cloud.services.query.model.ProcessInstanceEntity;
 import org.activiti.cloud.services.query.model.ProcessVariableEntity;
 import org.activiti.cloud.services.query.model.QueryException;
 import org.activiti.cloud.services.query.model.ServiceTaskEntity;
+import org.activiti.cloud.services.query.model.TaskAssignmentEventReceiptEntity;
+import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
 import org.activiti.cloud.services.query.model.TaskCandidateGroupEntity;
 import org.activiti.cloud.services.query.model.TaskCandidateUserEntity;
 import org.activiti.cloud.services.query.model.TaskEntity;
 import org.activiti.cloud.services.query.model.TaskVariableEntity;
 
 public class ProcessDeletedEventHandler implements QueryEventHandler {
+
+    private static final String TASK_ID = "taskId";
 
     protected final String INVALID_PROCESS_INSTANCE_STATE =
         "Process Instance %s is not in a valid state: %s. " +
@@ -67,8 +71,24 @@ public class ProcessDeletedEventHandler implements QueryEventHandler {
 
         if (ALLOWED_STATUS.contains(processInstanceEntity.getStatus())) {
             remove(
+                TaskAssignmentHistoryEntity.class,
+                TASK_ID,
+                TaskEntity.class,
+                "id",
+                "processInstanceId",
+                eventProcessInstanceId
+            );
+            remove(
+                TaskAssignmentEventReceiptEntity.class,
+                TASK_ID,
+                TaskEntity.class,
+                "id",
+                "processInstanceId",
+                eventProcessInstanceId
+            );
+            remove(
                 TaskCandidateUserEntity.class,
-                "taskId",
+                TASK_ID,
                 TaskEntity.class,
                 "id",
                 "processInstanceId",
@@ -77,7 +97,7 @@ public class ProcessDeletedEventHandler implements QueryEventHandler {
 
             remove(
                 TaskCandidateGroupEntity.class,
-                "taskId",
+                TASK_ID,
                 TaskEntity.class,
                 "id",
                 "processInstanceId",
