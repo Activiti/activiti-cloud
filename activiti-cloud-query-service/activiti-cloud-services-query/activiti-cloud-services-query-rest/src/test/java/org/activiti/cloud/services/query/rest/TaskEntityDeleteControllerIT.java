@@ -28,6 +28,7 @@ import com.querydsl.core.types.Predicate;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import org.activiti.api.runtime.conf.impl.CommonModelAutoConfiguration;
 import org.activiti.api.runtime.shared.security.SecurityManager;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
@@ -37,11 +38,15 @@ import org.activiti.cloud.services.query.app.repository.EntityFinder;
 import org.activiti.cloud.services.query.app.repository.ProcessDefinitionRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceRepository;
+import org.activiti.cloud.services.query.app.repository.TaskAssignmentEventReceiptRepository;
+import org.activiti.cloud.services.query.app.repository.TaskAssignmentHistoryRepository;
 import org.activiti.cloud.services.query.app.repository.TaskCandidateGroupRepository;
 import org.activiti.cloud.services.query.app.repository.TaskCandidateUserRepository;
 import org.activiti.cloud.services.query.app.repository.TaskRepository;
 import org.activiti.cloud.services.query.app.repository.TaskVariableRepository;
 import org.activiti.cloud.services.query.app.repository.VariableRepository;
+import org.activiti.cloud.services.query.model.TaskAssignmentEventReceiptEntity;
+import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
 import org.activiti.cloud.services.query.model.TaskEntity;
 import org.activiti.cloud.services.security.TaskLookupRestrictionService;
 import org.activiti.core.common.spring.security.policies.SecurityPoliciesManager;
@@ -82,6 +87,12 @@ public class TaskEntityDeleteControllerIT {
 
     @MockitoBean
     private TaskRepository taskRepository;
+
+    @MockitoBean
+    private TaskAssignmentHistoryRepository taskAssignmentHistoryRepository;
+
+    @MockitoBean
+    private TaskAssignmentEventReceiptRepository taskAssignmentEventReceiptRepository;
 
     @MockitoBean
     private ProcessInstanceRepository processInstanceRepository;
@@ -143,6 +154,16 @@ public class TaskEntityDeleteControllerIT {
         //given
         List<TaskEntity> taskEntities = Collections.singletonList(buildDefaultTask());
         given(taskRepository.findAll(any(Predicate.class))).willReturn(taskEntities);
+        String taskId = taskEntities.get(0).getId();
+        Set<String> taskIds = Set.of(taskId);
+        List<TaskAssignmentHistoryEntity> history = List.of(
+            new TaskAssignmentHistoryEntity("assignment-event", taskId, "admin", null, "user", "ASSIGNED", 1L)
+        );
+        List<TaskAssignmentEventReceiptEntity> receipts = List.of(
+            new TaskAssignmentEventReceiptEntity("assignment-event", taskId)
+        );
+        given(taskAssignmentHistoryRepository.findByTaskIdIn(taskIds)).willReturn(history);
+        given(taskAssignmentEventReceiptRepository.findByTaskIdIn(taskIds)).willReturn(receipts);
 
         //when
         mockMvc
@@ -150,6 +171,8 @@ public class TaskEntityDeleteControllerIT {
             //then
             .andExpect(status().isOk());
 
+        verify(taskAssignmentHistoryRepository).deleteAll(history);
+        verify(taskAssignmentEventReceiptRepository).deleteAll(receipts);
         verify(taskRepository).deleteAll(taskEntities);
     }
 }
