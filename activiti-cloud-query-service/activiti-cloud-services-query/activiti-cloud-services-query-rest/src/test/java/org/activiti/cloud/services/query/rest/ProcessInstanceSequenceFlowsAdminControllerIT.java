@@ -30,6 +30,7 @@ import org.activiti.api.runtime.shared.security.SecurityManager;
 import org.activiti.cloud.alfresco.argument.resolver.AlfrescoPageRequest;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
 import org.activiti.cloud.conf.QueryRestWebMvcAutoConfiguration;
+import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.app.repository.BPMNSequenceFlowRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceRepository;
@@ -54,6 +55,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @WebMvcTest(ProcessInstanceSequenceFlowsAdminController.class)
 @EnableSpringDataWebSupport
@@ -72,6 +74,9 @@ class ProcessInstanceSequenceFlowsAdminControllerIT {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private ApplicationRepository applicationRepository;
+
+    @MockitoBean
     private BPMNSequenceFlowRepository bpmnSequenceFlowRepository;
 
     @MockitoBean
@@ -79,6 +84,9 @@ class ProcessInstanceSequenceFlowsAdminControllerIT {
 
     @MockitoBean
     private ProcessInstanceHierarchyRepository processInstanceHierarchyRepository;
+
+    @MockitoBean
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private TaskRepository taskRepository;

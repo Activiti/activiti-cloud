@@ -34,6 +34,7 @@ import org.activiti.api.runtime.shared.security.SecurityManager;
 import org.activiti.cloud.alfresco.argument.resolver.AlfrescoPageRequest;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
 import org.activiti.cloud.conf.QueryRestWebMvcAutoConfiguration;
+import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceRepository;
 import org.activiti.cloud.services.query.app.repository.TaskCandidateGroupRepository;
@@ -58,6 +59,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @WebMvcTest(TaskVariableAdminController.class)
 @EnableSpringDataWebSupport
@@ -113,7 +115,13 @@ public class VariableEntityAdminControllerIT {
     private ProcessInstanceHierarchyRepository processInstanceHierarchyRepository;
 
     @MockitoBean
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoBean
     private EntityManagerFactory entityManagerFactory;
+
+    @MockitoBean
+    private ApplicationRepository applicationRepository;
 
     @BeforeEach
     void setUp() {
