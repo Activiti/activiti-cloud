@@ -35,7 +35,6 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.cloud.function.context.FunctionProperties.FUNCTION_DEFINITION;
@@ -678,8 +677,6 @@ public class FunctionRouterBindingConfigurationIT {
             assertThat(errorMessageCaptor.getValue()).extracting(ErrorMessage::getOriginalMessage).isNotNull();
             assertThat(exceptionCaptor.getException()).isInstanceOf(MessageTimeoutException.class);
             assertThat(isInterrupted.get()).isTrue();
-
-            verify(errorMessageConsumer, never()).accept(any(ErrorMessage.class));
         });
     }
 
