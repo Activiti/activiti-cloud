@@ -27,19 +27,19 @@ import org.activiti.cloud.services.query.model.ServiceTaskEntity;
  * {@code ": "} and the action, so a category is recognised from the first part alone.
  */
 public enum ServiceTaskTypeCategory {
-    SCRIPT("Script") {
+    SCRIPT {
         @Override
         BooleanExpression matches(StringPath serviceTaskType) {
             return hasLabel(serviceTaskType, SCRIPT_LABEL);
         }
     },
-    AGENT("Agent") {
+    AGENT {
         @Override
         BooleanExpression matches(StringPath serviceTaskType) {
             return hasLabel(serviceTaskType, AGENT_LABEL);
         }
     },
-    CONNECTOR("Connector") {
+    CONNECTOR {
         @Override
         BooleanExpression matches(StringPath serviceTaskType) {
             return serviceTaskType
@@ -60,25 +60,16 @@ public enum ServiceTaskTypeCategory {
     private static final String SET_VARIABLES_LABEL = "Set Variables";
     private static final String ACTION_SEPARATOR = ": ";
 
-    private final String name;
-
-    ServiceTaskTypeCategory(String name) {
-        this.name = name;
-    }
-
-    public String getName() {
-        return name;
-    }
-
     abstract BooleanExpression matches(StringPath serviceTaskType);
 
     /**
      * @param value the value of the service task type filter
-     * @return the category the value names, ignoring case, or empty if the value is a full type label
+     * @return the category the value names, ignoring case, e.g. {@code Script}, or empty if the value is a full type
+     * label
      */
     public static Optional<ServiceTaskTypeCategory> from(String value) {
         return Arrays.stream(values())
-            .filter(category -> category.name.equalsIgnoreCase(value))
+            .filter(category -> category.name().equalsIgnoreCase(value))
             .findFirst();
     }
 
