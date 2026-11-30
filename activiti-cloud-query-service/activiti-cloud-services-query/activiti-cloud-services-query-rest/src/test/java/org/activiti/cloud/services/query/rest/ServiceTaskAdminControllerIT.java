@@ -181,8 +181,12 @@ class ServiceTaskAdminControllerIT {
     @CsvSource({
         "Script, script",
         "Agent, agent",
-        "Connector, rest|dmn|hxpContent|openAi",
-        "connector, rest|dmn|hxpContent|openAi",
+        "Decision Table, dmn",
+        "decisionTable, dmn",
+        "Set Variables, setVariables",
+        "SET_VARIABLES, setVariables",
+        "Connector, rest|hxpContent|openAi",
+        "connector, rest|hxpContent|openAi",
     })
     void should_returnServiceTasksOfCategory_when_filteredByServiceTaskTypeCategory(
         String category,
@@ -206,8 +210,8 @@ class ServiceTaskAdminControllerIT {
             .withId("openAi")
             .withServiceTaskType("Open AI Connector: SEND_REQUEST")
             .save();
-        //neither the built-in set variables task nor the ones of unknown type belong to a category
         queryTestUtils.buildServiceTask().withId("setVariables").withServiceTaskType("Set Variables: Execute").save();
+        //the ones of unknown type belong to no category
         queryTestUtils.buildServiceTask().withId("unresolved").withServiceTaskType("ServiceTask").save();
         queryTestUtils.buildServiceTask().withId("default").save();
 

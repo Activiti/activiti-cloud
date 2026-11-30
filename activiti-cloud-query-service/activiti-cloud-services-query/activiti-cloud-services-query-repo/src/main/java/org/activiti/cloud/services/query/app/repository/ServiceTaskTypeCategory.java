@@ -19,6 +19,7 @@ import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.StringPath;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.activiti.cloud.services.query.model.ServiceTaskEntity;
 
 /**
@@ -39,6 +40,18 @@ public enum ServiceTaskTypeCategory {
             return hasLabel(serviceTaskType, AGENT_LABEL);
         }
     },
+    DECISION_TABLE {
+        @Override
+        BooleanExpression matches(StringPath serviceTaskType) {
+            return hasLabel(serviceTaskType, DECISION_TABLE_LABEL);
+        }
+    },
+    SET_VARIABLES {
+        @Override
+        BooleanExpression matches(StringPath serviceTaskType) {
+            return hasLabel(serviceTaskType, SET_VARIABLES_LABEL);
+        }
+    },
     CONNECTOR {
         @Override
         BooleanExpression matches(StringPath serviceTaskType) {
@@ -48,7 +61,8 @@ public enum ServiceTaskTypeCategory {
                 .and(
                     SCRIPT.matches(serviceTaskType)
                         .or(AGENT.matches(serviceTaskType))
-                        .or(hasLabel(serviceTaskType, SET_VARIABLES_LABEL))
+                        .or(DECISION_TABLE.matches(serviceTaskType))
+                        .or(SET_VARIABLES.matches(serviceTaskType))
                         .not()
                 );
         }
@@ -57,19 +71,23 @@ public enum ServiceTaskTypeCategory {
     // The labels the modeling service generates from the BPMN when a process is released
     private static final String SCRIPT_LABEL = "Script";
     private static final String AGENT_LABEL = "Agentic Task Connector";
+    private static final String DECISION_TABLE_LABEL = "DMN Connector";
     private static final String SET_VARIABLES_LABEL = "Set Variables";
     private static final String ACTION_SEPARATOR = ": ";
+    private static final Pattern WORD_SEPARATORS = Pattern.compile("[\\s_-]+");
 
     abstract BooleanExpression matches(StringPath serviceTaskType);
 
     /**
      * @param value the value of the service task type filter
-     * @return the category the value names, ignoring case, e.g. {@code Script}, or empty if the value is a full type
+     * @return the category the value names, ignoring the case and how its words are separated, e.g.
+     * {@code Decision Table}, {@code decisionTable} or {@code DECISION_TABLE}, or empty if the value is a full type
      * label
      */
     public static Optional<ServiceTaskTypeCategory> from(String value) {
+        String name = WORD_SEPARATORS.matcher(value).replaceAll("");
         return Arrays.stream(values())
-            .filter(category -> category.name().equalsIgnoreCase(value))
+            .filter(category -> WORD_SEPARATORS.matcher(category.name()).replaceAll("").equalsIgnoreCase(name))
             .findFirst();
     }
 
