@@ -29,9 +29,11 @@ import reactor.core.scheduler.Schedulers;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(GraphQlWebSocketHandlerAutoConfiguration.WEBSOCKET_PATH_PROPERTY)
-@ConditionalOnProperty(name = GraphQlWebSocketLivenessProperties.PREFIX + ".enabled", matchIfMissing = true)
+@ConditionalOnProperty(prefix = GraphQlWebSocketLivenessProperties.PREFIX, name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(GraphQlWebSocketLivenessProperties.class)
 class GraphQlWebSocketLivenessConfiguration {
+
+    private static final String KEEP_ALIVE_PROPERTY = "spring.graphql.websocket.keep-alive";
 
     @Bean
     @ConditionalOnMissingBean
@@ -39,53 +41,52 @@ class GraphQlWebSocketLivenessConfiguration {
         GraphQlWebSocketLivenessProperties livenessProperties,
         GraphQlProperties graphQlProperties
     ) {
-        Duration timeout = requirePositive("timeout", livenessProperties.getTimeout());
-        Duration checkInterval = requirePositive("check-interval", livenessProperties.getCheckInterval());
-        if (checkInterval.compareTo(timeout) >= 0) {
-            throw new IllegalStateException(
-                GraphQlWebSocketLivenessProperties.PREFIX +
-                    ".check-interval (" +
-                    checkInterval +
-                    ") must be shorter than " +
-                    GraphQlWebSocketLivenessProperties.PREFIX +
-                    ".timeout (" +
-                    timeout +
-                    ")"
-            );
-        }
-        Duration keepAlive = graphQlProperties.getWebsocket().getKeepAlive();
-        if (keepAlive == null) {
-            throw new IllegalStateException(
-                "GraphQL WebSocket liveness check requires spring.graphql.websocket.keep-alive to be set, " +
-                    "or set " +
-                    GraphQlWebSocketLivenessProperties.PREFIX +
-                    ".enabled=false"
-            );
-        }
-        if (!keepAlive.isPositive() || keepAlive.compareTo(timeout) >= 0) {
-            throw new IllegalStateException(
-                "spring.graphql.websocket.keep-alive (" +
-                    keepAlive +
-                    ") must be positive and shorter than " +
-                    GraphQlWebSocketLivenessProperties.PREFIX +
-                    ".timeout (" +
-                    timeout +
-                    ")"
-            );
-        }
+        validate(livenessProperties, graphQlProperties.getWebsocket().getKeepAlive());
         return new GraphQlWebSocketLivenessMonitor(
-            timeout,
-            checkInterval,
+            livenessProperties.getTimeout(),
+            livenessProperties.getCheckInterval(),
             System::nanoTime,
             Schedulers.boundedElastic()::schedule
         );
     }
 
+    private static void validate(GraphQlWebSocketLivenessProperties livenessProperties, Duration keepAlive) {
+        String prefix = GraphQlWebSocketLivenessProperties.PREFIX;
+        Duration timeout = requirePositive(prefix + ".timeout", livenessProperties.getTimeout());
+        Duration checkInterval = requirePositive(prefix + ".check-interval", livenessProperties.getCheckInterval());
+        if (checkInterval.compareTo(timeout) >= 0) {
+            throw new IllegalStateException(
+                "%s.check-interval (%s) must be shorter than %s.timeout (%s)".formatted(
+                    prefix,
+                    checkInterval,
+                    prefix,
+                    timeout
+                )
+            );
+        }
+        if (keepAlive == null) {
+            throw new IllegalStateException(
+                "GraphQL WebSocket liveness check requires %s to be set, or set %s.enabled=false".formatted(
+                    KEEP_ALIVE_PROPERTY,
+                    prefix
+                )
+            );
+        }
+        if (!keepAlive.isPositive() || keepAlive.compareTo(timeout) >= 0) {
+            throw new IllegalStateException(
+                "%s (%s) must be positive and shorter than %s.timeout (%s)".formatted(
+                    KEEP_ALIVE_PROPERTY,
+                    keepAlive,
+                    prefix,
+                    timeout
+                )
+            );
+        }
+    }
+
     private static Duration requirePositive(String property, Duration value) {
         if (!value.isPositive()) {
-            throw new IllegalStateException(
-                GraphQlWebSocketLivenessProperties.PREFIX + "." + property + " must be positive, but was " + value
-            );
+            throw new IllegalStateException("%s must be positive, but was %s".formatted(property, value));
         }
         return value;
     }

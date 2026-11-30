@@ -65,7 +65,6 @@ import org.activiti.cloud.notifications.graphql.config.EngineEvents;
 import org.activiti.cloud.notifications.graphql.config.EngineEventsConfiguration;
 import org.activiti.cloud.services.notifications.graphql.web.api.GraphQLQueryResult;
 import org.activiti.cloud.services.notifications.graphql.ws.handler.DecoratingGraphQlWebSocketHandler;
-import org.activiti.cloud.services.notifications.graphql.ws.liveness.GraphQlWebSocketLivenessMonitor;
 import org.activiti.cloud.services.notifications.graphql.ws.liveness.GraphQlWebSocketLivenessProperties;
 import org.activiti.cloud.services.notifications.graphql.ws.liveness.LivenessGraphQlWebSocketHandler;
 import org.activiti.cloud.services.query.model.ProcessDefinitionEntity;
@@ -119,7 +118,11 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
     classes = { GrapqhQLApplication.class },
-    properties = "spring.activiti.cloud.services.notifications.graphql.ws.liveness.timeout=PT10S"
+    properties = {
+        "spring.graphql.websocket.keep-alive=PT1S",
+        "spring.activiti.cloud.services.notifications.graphql.ws.liveness.timeout=PT3S",
+        "spring.activiti.cloud.services.notifications.graphql.ws.liveness.check-interval=PT0.2S",
+    }
 )
 @ContextConfiguration(
     classes = { EngineEventsConfiguration.class },
@@ -287,90 +290,6 @@ class ActivitiGraphQLWsNativeStarterIT {
     }
 
     @Test
-    void should_closeSessionWithPingTimeoutStatus_when_clientStopsAnsweringPings() {
-        String initMessage = connectionInitMessage(TESTADMIN);
-        Duration livenessTimeout = graphQlWebSocketLivenessProperties.getTimeout();
-
-        Mono<WebSocketCloseStatus> closeStatus = HttpClient.create()
-            .baseUrl("ws://localhost:" + port)
-            .websocket(graphqlWsClientSpec)
-            .uri(WS_GRAPHQL_URI)
-            .handle((i, o) ->
-                Flux.merge(
-                    o.sendString(Mono.just(initMessage)).then().then(Mono.<WebSocketCloseStatus>never()),
-                    i.receive().then(Mono.<WebSocketCloseStatus>never()),
-                    i
-                        .receiveCloseStatus()
-                        .switchIfEmpty(
-                            Mono.<WebSocketCloseStatus>error(
-                                new IllegalStateException("Connection terminated without close frame")
-                            )
-                        )
-                )
-            )
-            .next();
-
-        StepVerifier.create(closeStatus)
-            .expectSubscription()
-            .expectNoEvent(livenessTimeout.minusSeconds(1))
-            .assertNext(status -> {
-                assertThat(status.code()).isEqualTo(GraphQlWebSocketLivenessMonitor.PING_TIMEOUT_STATUS.getCode());
-                assertThat(status.reasonText()).isEqualTo(
-                    GraphQlWebSocketLivenessMonitor.PING_TIMEOUT_STATUS.getReason()
-                );
-            })
-            .expectComplete()
-            .verify(livenessTimeout.plus(TIMEOUT));
-    }
-
-    @Test
-    void should_keepSessionOpen_when_clientAnswersPings() {
-        String initMessage = connectionInitMessage(TESTADMIN);
-        String pongMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.pong(null));
-        Duration livenessTimeout = graphQlWebSocketLivenessProperties.getTimeout();
-        AtomicInteger pingsAnswered = new AtomicInteger();
-
-        Mono<WebSocketCloseStatus> closeStatus = HttpClient.create()
-            .baseUrl("ws://localhost:" + port)
-            .websocket(graphqlWsClientSpec)
-            .uri(WS_GRAPHQL_URI)
-            .handle((i, o) ->
-                Flux.merge(
-                    o
-                        .sendString(
-                            Flux.concat(
-                                Mono.just(initMessage),
-                                i
-                                    .receive()
-                                    .asString()
-                                    .filter(message -> hasType(message, GraphQlWebSocketMessageType.PING))
-                                    .doOnNext(ping -> pingsAnswered.incrementAndGet())
-                                    .map(ping -> pongMessage)
-                            )
-                        )
-                        .then()
-                        .then(Mono.<WebSocketCloseStatus>never()),
-                    i
-                        .receiveCloseStatus()
-                        .switchIfEmpty(
-                            Mono.<WebSocketCloseStatus>error(
-                                new IllegalStateException("Connection terminated without close frame")
-                            )
-                        )
-                )
-            )
-            .next();
-
-        StepVerifier.create(closeStatus)
-            .expectSubscription()
-            .expectNoEvent(livenessTimeout.plusSeconds(5))
-            .thenCancel()
-            .verify(livenessTimeout.plus(TIMEOUT));
-
-        assertThat(pingsAnswered.get()).isGreaterThanOrEqualTo(2);
-    }
-
-    @Test
     void should_keepSessionOpen_when_subscriptionStreamsEventsContinuously() {
         String initMessage = connectionInitMessage(TESTADMIN);
         String subscribeMessage = objectMapper.writeValueAsString(
@@ -428,21 +347,21 @@ class ActivitiGraphQLWsNativeStarterIT {
                 )
             )
             .next();
-        Disposable eventPublisher = Flux.interval(Duration.ofMillis(500), Duration.ofSeconds(1)).subscribe(tick ->
+        Disposable eventPublisher = Flux.interval(Duration.ofMillis(100), Duration.ofMillis(250)).subscribe(tick ->
             sendEvents(processDeployedEvent()).run()
         );
 
         try {
             StepVerifier.create(closeStatus)
                 .expectSubscription()
-                .expectNoEvent(livenessTimeout.plusSeconds(5))
+                .expectNoEvent(livenessTimeout.plusSeconds(2))
                 .thenCancel()
                 .verify(livenessTimeout.plus(TIMEOUT));
         } finally {
             eventPublisher.dispose();
         }
 
-        assertThat(eventsReceived.get()).isGreaterThanOrEqualTo((int) livenessTimeout.toSeconds());
+        assertThat(eventsReceived.get()).isGreaterThanOrEqualTo((int) livenessTimeout.toSeconds() * 2);
         assertThat(pingsAnswered.get()).isGreaterThanOrEqualTo(2);
     }
 

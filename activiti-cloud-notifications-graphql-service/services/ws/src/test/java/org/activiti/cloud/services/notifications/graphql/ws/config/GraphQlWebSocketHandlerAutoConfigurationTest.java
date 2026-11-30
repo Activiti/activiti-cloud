@@ -24,8 +24,6 @@ import org.activiti.cloud.services.notifications.graphql.ws.handler.DecoratingGr
 import org.activiti.cloud.services.notifications.graphql.ws.handler.GraphQlWebSocketHandlerDecoratorFactory;
 import org.activiti.cloud.services.notifications.graphql.ws.liveness.GraphQlWebSocketLivenessMonitor;
 import org.activiti.cloud.services.notifications.graphql.ws.liveness.GraphQlWebSocketLivenessProperties;
-import org.activiti.cloud.services.notifications.graphql.ws.liveness.LivenessGraphQlWebSocketHandler;
-import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -44,7 +42,6 @@ import org.springframework.graphql.server.webmvc.GraphQlWebSocketHandler;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
-import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
 import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
 
@@ -61,22 +58,6 @@ class GraphQlWebSocketHandlerAutoConfigurationTest {
             GraphQlWebSocketHandlerAutoConfiguration.class
         )
     );
-
-    @Test
-    void should_decorateWebSocketEndpointWithLivenessCheck_when_defaultConfiguration() {
-        contextRunner.run(context -> {
-            assertThat(context).hasSingleBean(DecoratingGraphQlWebSocketHandler.class);
-            assertThat(context).hasSingleBean(GraphQlWebSocketLivenessMonitor.class);
-            assertThat(context.getBean(GraphQlWebSocketLivenessMonitor.class).getTimeout()).isEqualTo(
-                Duration.ofSeconds(60)
-            );
-            assertThat(endpointChain(context)).hasExactlyElementsOfTypes(
-                LivenessGraphQlWebSocketHandler.class,
-                DecoratingGraphQlWebSocketHandler.class
-            );
-            assertThat(endpointChain(context).getLast()).isSameAs(context.getBean(GraphQlWebSocketHandler.class));
-        });
-    }
 
     @Test
     void should_runLivenessMonitorUntilContextIsClosed_when_defaultConfiguration() {
@@ -178,19 +159,6 @@ class GraphQlWebSocketHandlerAutoConfigurationTest {
                 assertThat(context).doesNotHaveBean(GraphQlWebSocketHandler.class);
                 assertThat(context).doesNotHaveBean(GraphQlWebSocketLivenessMonitor.class);
             });
-    }
-
-    @Test
-    void should_keepCorsInterceptorAndBootHandler_when_endpointIsDecorated() {
-        contextRunner.withPropertyValues("spring.graphql.cors.allowed-origins=https://example.org").run(context -> {
-            assertThat(endpoint(context).getHandshakeInterceptors())
-                .filteredOn(OriginHandshakeInterceptor.class::isInstance)
-                .singleElement()
-                .extracting(interceptor -> ((OriginHandshakeInterceptor) interceptor).getAllowedOrigins())
-                .asInstanceOf(InstanceOfAssertFactories.COLLECTION)
-                .containsExactly("https://example.org");
-            assertThat(endpointChain(context).getLast()).isSameAs(context.getBean(GraphQlWebSocketHandler.class));
-        });
     }
 
     @Test

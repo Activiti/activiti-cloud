@@ -27,7 +27,7 @@ public class GraphQlWebSocketLivenessProperties {
 
     private Duration timeout = Duration.ofSeconds(60);
 
-    private Duration checkInterval = Duration.ofSeconds(1);
+    private Duration checkInterval = Duration.ofSeconds(5);
 
     public boolean isEnabled() {
         return enabled;
