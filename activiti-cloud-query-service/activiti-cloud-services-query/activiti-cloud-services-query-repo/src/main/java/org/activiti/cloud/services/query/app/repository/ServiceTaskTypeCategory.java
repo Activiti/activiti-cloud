@@ -48,7 +48,6 @@ public enum ServiceTaskTypeCategory {
                 .and(
                     SCRIPT.matches(serviceTaskType)
                         .or(AGENT.matches(serviceTaskType))
-                        .or(hasLabel(serviceTaskType, DMN_LABEL))
                         .or(hasLabel(serviceTaskType, SET_VARIABLES_LABEL))
                         .not()
                 );
@@ -58,7 +57,6 @@ public enum ServiceTaskTypeCategory {
     // The labels the modeling service generates from the BPMN when a process is released
     private static final String SCRIPT_LABEL = "Script";
     private static final String AGENT_LABEL = "Agentic Task Connector";
-    private static final String DMN_LABEL = "DMN Connector";
     private static final String SET_VARIABLES_LABEL = "Set Variables";
     private static final String ACTION_SEPARATOR = ": ";
 
