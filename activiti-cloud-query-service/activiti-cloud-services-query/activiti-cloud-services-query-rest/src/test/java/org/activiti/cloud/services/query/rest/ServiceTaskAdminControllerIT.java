@@ -185,6 +185,7 @@ class ServiceTaskAdminControllerIT {
         "decisionTable, dmn",
         "Set Variables, setVariables",
         "SET_VARIABLES, setVariables",
+        "Unknown, unresolved|default",
         "Connector, rest|hxpContent|openAi",
         "connector, rest|hxpContent|openAi",
     })
@@ -211,7 +212,7 @@ class ServiceTaskAdminControllerIT {
             .withServiceTaskType("Open AI Connector: SEND_REQUEST")
             .save();
         queryTestUtils.buildServiceTask().withId("setVariables").withServiceTaskType("Set Variables: Execute").save();
-        //the ones of unknown type belong to no category
+        //the type is unknown both when the default one is stored and when there is none
         queryTestUtils.buildServiceTask().withId("unresolved").withServiceTaskType("ServiceTask").save();
         queryTestUtils.buildServiceTask().withId("default").save();
 

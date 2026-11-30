@@ -52,12 +52,17 @@ public enum ServiceTaskTypeCategory {
             return hasLabel(serviceTaskType, SET_VARIABLES_LABEL);
         }
     },
+    UNKNOWN {
+        @Override
+        BooleanExpression matches(StringPath serviceTaskType) {
+            return serviceTaskType.isNull().or(serviceTaskType.eq(ServiceTaskEntity.DEFAULT_SERVICE_TASK_TYPE));
+        }
+    },
     CONNECTOR {
         @Override
         BooleanExpression matches(StringPath serviceTaskType) {
-            return serviceTaskType
-                .isNotNull()
-                .and(serviceTaskType.ne(ServiceTaskEntity.DEFAULT_SERVICE_TASK_TYPE))
+            return UNKNOWN.matches(serviceTaskType)
+                .not()
                 .and(
                     SCRIPT.matches(serviceTaskType)
                         .or(AGENT.matches(serviceTaskType))
