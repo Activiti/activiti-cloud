@@ -137,7 +137,6 @@ jobs:
         run: |
           STANDALONE_MODULES=(
             activiti-cloud-messages-service/integration-tests
-            activiti-cloud-messages-service/starters/hazelcast
             activiti-cloud-messages-service/starters/jdbc
             activiti-cloud-messages-service/starters/redis
             activiti-cloud-notifications-graphql-service/gatling
