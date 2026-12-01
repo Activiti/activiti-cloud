@@ -65,8 +65,8 @@ activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', () =
                 }
             });
 
-            await activiti.step('When 2 processes with unassigned tasks are started', async () => {
-                for (let i = 0; i < 2; i++) {
+            await activiti.step('When 3 processes with unassigned tasks are started', async () => {
+                for (let i = 0; i < 3; i++) {
                     const { processInstance, task } = await startCatalogProcessWithFirstTask(
                         runtimeBundleServiceTestUser,
                         taskServiceTestUser,
