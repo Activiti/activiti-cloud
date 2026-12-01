@@ -42,7 +42,7 @@ runs:
   using: composite
   steps:
 
-    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: '22'
 
@@ -59,7 +59,7 @@ runs:
         restore-keys: |
           ${{ runner.os }}-node-
 
-    - uses: Alfresco/alfresco-build-tools/.github/actions/get-branch-name@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+    - uses: Alfresco/alfresco-build-tools/.github/actions/get-branch-name@16298278308f674c76542d61658da190e975e31c # v19.16.0
 
     - name: Compute Report Portal Launch key
       id: compute-rp-launch-key
@@ -103,7 +103,7 @@ runs:
 
     - name: Upload Playwright diagnostics on failure
       if: always() && steps.launch-tests.outcome == 'failure'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ inputs.diagnostics-artifact-name }}
         path: |

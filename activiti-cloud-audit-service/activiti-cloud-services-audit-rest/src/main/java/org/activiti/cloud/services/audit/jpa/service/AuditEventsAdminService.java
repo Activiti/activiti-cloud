@@ -114,7 +114,8 @@ public class AuditEventsAdminService {
     }
 
     public void exportAuditsBetweenDates(LocalDate fromDate, LocalDate toDate, HttpServletResponse response)
-        throws IOException, AuditExportException {
+        throws IOException, AuditExportException
+    {
         TimestampRange range = validateAndConvertDates(fromDate, toDate);
 
         try {
@@ -125,7 +126,7 @@ public class AuditEventsAdminService {
 
             Page<AuditEventEntity> auditPage;
             do {
-                Pageable pageable = PageRequest.of(pageNumber, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "timestamp"));
+                Pageable pageable = PageRequest.of(pageNumber, PAGE_SIZE, timestampDescSortWithoutNullPrecedence());
                 auditPage = eventsRepository.findAllByTimestampBetween(range.start(), range.end(), pageable);
 
                 if (auditPage == null || !auditPage.hasContent()) {

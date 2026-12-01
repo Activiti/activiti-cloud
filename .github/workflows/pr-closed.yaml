@@ -13,6 +13,9 @@ env:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -27,18 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@829323503d1be3d00ca8346e5391ca0b07a9ab0d # v5.1.0
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          version: v1.19.6
+          aws-region: us-east-2
+          role-to-assume: ${{ vars.ACTIVITI_EKS_ROLE_ARN }}
 
-      - name: Set up rancher
-        uses: Alfresco/alfresco-build-tools/.github/actions/setup-rancher-cli@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
-        with:
-          url: ${{ secrets.RANCHER2_URL }}
-          access-key: ${{ secrets.RANCHER2_ACCESS_KEY }}
-          secret-key: ${{ secrets.RANCHER2_SECRET_KEY }}
-          context: ${{ env.CLUSTER_NAME }}
+      - name: Set up kubeconfig
+        run: aws eks update-kubeconfig --name "$CLUSTER_NAME"
 
       - id: pw-profile
         uses: ./.github/actions/load-playwright-profile-config
@@ -88,8 +87,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Close downstream preview PRs for this source PR only
-        uses: ./.github/actions/close-orphaned-preview-prs
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           source-pr-number: ${{ github.event.pull_request.number }}
-          source-pr-state: ${{ github.event.pull_request.merged == true && 'MERGED' || 'CLOSED' }}
+          source-pr-state: ${{ github.event.pull_request.state }}
           github-token: ${{ secrets.BOT_GITHUB_TOKEN }}

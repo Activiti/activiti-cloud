@@ -18,8 +18,10 @@ package org.activiti.cloud.api.process.model.impl.events;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
+import java.util.Collections;
 import java.util.Date;
 import org.activiti.api.process.model.IntegrationContext;
+import org.activiti.api.runtime.model.impl.IntegrationContextImpl;
 import org.activiti.cloud.api.process.model.impl.IntegrationRequestImpl;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,7 +84,7 @@ class IntegrationRequestImplTest {
     }
 
     @Test
-    void copyWithoutContext_should_copyAllRoutingMetadata() {
+    void copyWithLightweightContext_should_copyAllRoutingMetadata() {
         // given
         given(integrationContext.getAppVersion()).willReturn("1");
         IntegrationRequestImpl source = new IntegrationRequestImpl(integrationContext);
@@ -99,7 +101,7 @@ class IntegrationRequestImplTest {
         source.setTtlSeconds(30);
 
         // when
-        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithoutContext(source);
+        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithLightweightContext(source);
 
         // then
         assertThat(copy.getAppName()).isEqualTo("myApp");
@@ -116,26 +118,35 @@ class IntegrationRequestImplTest {
     }
 
     @Test
-    void copyWithoutContext_should_notCopyIntegrationContext() {
+    void copyWithLightweightContext_should_haveLightweightContext() {
         // given
-        given(integrationContext.getAppVersion()).willReturn("1");
-        IntegrationRequestImpl source = new IntegrationRequestImpl(integrationContext);
-        assertThat(source.getIntegrationContext()).isNotNull();
+        IntegrationContextImpl originalContext = new IntegrationContextImpl();
+        originalContext.setClientId("elementId");
+        originalContext.addInBoundVariables(Collections.singletonMap("inVar", "inValue"));
+        originalContext.addOutBoundVariables(Collections.singletonMap("outVar", "outValue"));
+
+        IntegrationRequestImpl source = new IntegrationRequestImpl(originalContext);
 
         // when
-        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithoutContext(source);
+        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithLightweightContext(source);
 
         // then
-        assertThat(copy.getIntegrationContext()).isNull();
+        assertThat(source.getIntegrationContext()).isNotNull();
+        assertThat(source.getIntegrationContext().getInBoundVariables()).isNotEmpty();
+        assertThat(source.getIntegrationContext().getOutBoundVariables()).isNotEmpty();
+        assertThat(copy.getIntegrationContext()).isNotNull();
+        assertThat(copy.getIntegrationContext().getInBoundVariables()).isEmpty();
+        assertThat(copy.getIntegrationContext().getOutBoundVariables()).isEmpty();
+        assertThat(copy.getIntegrationContext().getClientId()).isEqualTo("elementId");
     }
 
     @Test
-    void copyWithoutContext_should_handleNullFields() {
+    void copyWithLightweightContext_should_handleNullFields() {
         // given
         IntegrationRequestImpl source = new IntegrationRequestImpl();
 
         // when
-        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithoutContext(source);
+        IntegrationRequestImpl copy = IntegrationRequestImpl.copyWithLightweightContext(source);
 
         // then
         assertThat(copy.getAppName()).isNull();

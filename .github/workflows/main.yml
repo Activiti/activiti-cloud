@@ -23,6 +23,7 @@ env:
   CLUSTER_DOMAIN: envalfresco.com
   GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
   MAVEN_CLI_OPTS: --show-version --no-transfer-progress --settings settings.xml
+  MAVEN_VERSION: "3.10.0"
 
 jobs:
   pre-checks:
@@ -33,32 +34,32 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check dependabot build
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           dependabot-error-message: "This PR requires additional validation, please set the milestone to 'Validating' or ask a reviewer to approve it."
           none-error-message: "Fork PRs cannot be validated in this repository."
       - name: dependabot check
         id: dependabot
         if: ${{ github.event_name == 'push' }}
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
           actor: "dependabot[bot]"
           label: github_actions
       - name: Check skip tests
         id: check-skip-tests
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
           label: skip-tests
       - name: pre-commit
-        uses: Alfresco/alfresco-build-tools/.github/actions/pre-commit@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+        uses: Alfresco/alfresco-build-tools/.github/actions/pre-commit@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           skip_checkout: true
       - name: Ensure SHA pinned actions
-        uses: hyland/github-actions-ensure-sha-pinned-actions@7957efb76aba0eec7580a9c0392d3e5bec381359 # v2.0.1
+        uses: hyland/github-actions-ensure-sha-pinned-actions@9f71a10c9852b115cfcb146ec2d8d09e2b89593f # v2.1.1
       - name: Ensure all actions are covered by Dependabot
-        uses: Alfresco/alfresco-build-tools/.github/actions/dependabot-missing-actions-check@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/dependabot-missing-actions-check@16298278308f674c76542d61658da190e975e31c # v19.16.0
 
   create-tag:
     runs-on: ubuntu-latest
@@ -75,7 +76,7 @@ jobs:
         with:
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-tag@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-tag@16298278308f674c76542d61658da190e975e31c # v19.16.0
         if: github.event_name == 'push'
         id: tag
         env:
@@ -83,7 +84,7 @@ jobs:
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         with:
           java-version: '25'
-          maven-version: '3.9.9'
+          maven-version: ${{ env.MAVEN_VERSION }}
           git-username: ${{ secrets.BOT_GITHUB_USERNAME }}
           m2-cache-exclusion-pattern: org/activiti
 
@@ -155,14 +156,14 @@ jobs:
           )
           echo "modules=$MODULES" >> "$GITHUB_OUTPUT"
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@16298278308f674c76542d61658da190e975e31c # v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         with:
           java-version: '25'
           java-distribution: 'corretto'
-          maven-version: '3.9.9'
+          maven-version: ${{ env.MAVEN_VERSION }}
           reuse-testcontainers: 'true'
           maven-command: >-
             install -T 1C -DunitTests.parallel=true
@@ -171,6 +172,17 @@ jobs:
           target-folder-upload-name: target-common
           m2-cache-exclusion-pattern: org/activiti
           uploaded-artifacts-retention-days: '1'
+
+      - name: Upload common module test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: surefire-reports-common
+          path: |
+            **/target/surefire-reports/TEST-*.xml
+            **/target/failsafe-reports/TEST-*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   scan-image-dirs:
     runs-on: ubuntu-latest
@@ -183,7 +195,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - id: scan
-        uses: Alfresco/alfresco-build-tools/.github/actions/docker-scan-image-dirs@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+        uses: Alfresco/alfresco-build-tools/.github/actions/docker-scan-image-dirs@16298278308f674c76542d61658da190e975e31c # v19.16.0
 
       - id: transform
         name: Transform docker image matrix
@@ -221,13 +233,14 @@ jobs:
           ref: ${{ needs.create-tag.outputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@16298278308f674c76542d61658da190e975e31c # v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         with:
           java-version: '25'
           java-distribution: 'corretto'
+          maven-version: ${{ env.MAVEN_VERSION }}
           maven-command: >-
             install -T 1C -pl activiti-cloud-dependencies -am
             -DskipTests=true -DskipITs=true
@@ -251,6 +264,40 @@ jobs:
       BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
       NEXUS_USERNAME: ${{ secrets.NEXUS_USERNAME }}
       NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+
+  slow-tests-report:
+    runs-on: ubuntu-latest
+    if: >-
+      always()
+      && github.event_name == 'pull_request'
+      && needs.pre-checks.result == 'success'
+      && needs.pre-checks.outputs.skip != 'true'
+    needs:
+      - pre-checks
+      - maven-build-common
+      - maven-test
+    permissions:
+      checks: write
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download Maven test reports
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: surefire-reports-*
+          path: reports
+          merge-multiple: false
+
+      - name: Run slow tests report
+        uses: ./.github/actions/slow-tests-report
+        with:
+          slow-threshold: '5'
+          slow-class-threshold: '30'
+          reports-dir: reports
+          token: ${{ secrets.GITHUB_TOKEN }}
 
   sonar:
     runs-on: ubuntu-latest
@@ -276,7 +323,7 @@ jobs:
           # analyse the diff instead of falling back to a whole-file analysis
           fetch-depth: 0
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/sonar-scan-on-built-project@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/sonar-scan-on-built-project@16298278308f674c76542d61658da190e975e31c # v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -288,6 +335,7 @@ jobs:
           ghcr-username: ${{ secrets.BOT_GITHUB_USERNAME }}
           ghcr-password: ${{ secrets.BOT_GITHUB_TOKEN }}
           java-version: '25'
+          maven-version: ${{ env.MAVEN_VERSION }}
 
   playwright-tests:
     needs:
@@ -298,6 +346,9 @@ jobs:
       needs.pre-checks.outputs.skip != 'true'
       && needs.pre-checks.outputs.skip-tests != 'true'
       && needs.maven-build.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/_reusable-playwright-tests.yml
     with:
       ref: ${{ needs.create-tag.outputs.ref }}
@@ -308,9 +359,6 @@ jobs:
       ACCEPTANCE_HRADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_HRADMIN_PASSWORD }}
       ACCEPTANCE_PROCESSADMINUSER_PASSWORD: ${{ secrets.ACCEPTANCE_PROCESSADMINUSER_PASSWORD }}
       ACCEPTANCE_TESTADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_TESTADMIN_PASSWORD }}
-      RANCHER2_URL: ${{ secrets.RANCHER2_URL }}
-      RANCHER2_ACCESS_KEY: ${{ secrets.RANCHER2_ACCESS_KEY }}
-      RANCHER2_SECRET_KEY: ${{ secrets.RANCHER2_SECRET_KEY }}
       REPORT_PORTAL_TOKEN: ${{ secrets.REPORT_PORTAL_TOKEN }}
       REPORT_PORTAL_URL: ${{ secrets.REPORT_PORTAL_URL }}
 
@@ -389,6 +437,10 @@ jobs:
       && needs.maven-build-common.result == 'success'
       && needs.maven-build.result == 'success'
       && needs.maven-build-dependencies-bom.result == 'success'
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -398,8 +450,10 @@ jobs:
       - uses: ./.github/actions/maven-deploy
         with:
           version: ${{ needs.create-tag.outputs.version }}
+          maven-version: ${{ env.MAVEN_VERSION }}
           nexus-username: ${{ secrets.NEXUS_USERNAME }}
           nexus-password: ${{ secrets.NEXUS_PASSWORD }}
+          cloudsmith-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
 
   publish:
     runs-on: ubuntu-latest
@@ -428,6 +482,10 @@ jobs:
         )
         || needs.pre-checks.outputs.skip-tests == 'true'
       )
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -437,8 +495,10 @@ jobs:
       - uses: ./.github/actions/maven-deploy
         with:
           version: ${{ needs.create-tag.outputs.version }}
+          maven-version: ${{ env.MAVEN_VERSION }}
           nexus-username: ${{ secrets.NEXUS_USERNAME }}
           nexus-password: ${{ secrets.NEXUS_PASSWORD }}
+          cloudsmith-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
 
   propagate-maven:
     runs-on: ubuntu-latest
@@ -451,7 +511,7 @@ jobs:
       DEVELOPMENT_BRANCH: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           version: ${{ needs.create-tag.outputs.version }}
           auto-merge: "true"
@@ -487,7 +547,7 @@ jobs:
       - name: Use preview updatebot config
         shell: bash
         run: cp .jx/updatebot-preview.yaml .jx/updatebot.yaml
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@f1bae5a4bdb3b12030a350e52b8f661dbcb2f849 # v18.28.3
+      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@16298278308f674c76542d61658da190e975e31c # v19.16.0
         env:
           ACTIVITI_CLOUD_VERSION: ${{ needs.create-tag.outputs.version }}
           BUILD_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -526,7 +586,7 @@ jobs:
 
       - name: Close preview PRs if source PR closed while propagating
         if: ${{ steps.source-pr-state.outputs.state != 'OPEN' }}
-        uses: ./.github/actions/close-orphaned-preview-prs
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           source-pr-number: ${{ github.event.pull_request.number }}
           source-pr-state: ${{ steps.source-pr-state.outputs.state }}
@@ -560,7 +620,7 @@ jobs:
           yq -i e '.activiti-cloud-connector.image.tag = env(VERSION)' values.yaml
           yq -i e '.activiti-cloud-identity-adapter.image.tag = env(VERSION)' values.yaml
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/setup-helm-docs@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/setup-helm-docs@16298278308f674c76542d61658da190e975e31c # v19.16.0
       - name: Update helm docs
         working-directory: ${{ env.FULL_CHART_DIR}}
         run: helm-docs
@@ -612,6 +672,6 @@ jobs:
     if: always() && failure() && github.event_name == 'push'
     steps:
       - name: Teams Notification
-        uses: Alfresco/alfresco-build-tools/.github/actions/send-teams-notification@c176315c6b0b3e3bbf022ea444944fb903c47e0e # v19.2.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/send-teams-notification@16298278308f674c76542d61658da190e975e31c # v19.16.0
         with:
           webhook-url: ${{ secrets.TEAMS_NOTIFICATION_WORKFLOW_WEBHOOK }}

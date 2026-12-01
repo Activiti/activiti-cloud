@@ -71,7 +71,7 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>postgresql</artifactId>
-      <version>1.21.3</version>
+      <version>1.21.4</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -152,7 +152,6 @@
             <arg>-XX:ActiveProcessorCount=2</arg>
             <arg>-Djava.net.preferIPv6Addresses=false</arg>
           </jvmArgs>
-          <resultsFolder>${project.build.directory}/gatling</resultsFolder>
         </configuration>
       </plugin>
       <!-- 3. Use Failsafe to verify results AFTER app shutdown -->
