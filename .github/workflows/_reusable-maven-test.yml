@@ -12,6 +12,10 @@ on:
     secrets:
       BOT_GITHUB_TOKEN:
         required: true
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_PASSWORD:
+        required: true
 
 env:
   MAVEN_VERSION: "3.10.0"
@@ -53,6 +57,8 @@ jobs:
           target-folder-upload-name: target-test-${{ matrix.short-name }}
           m2-cache-exclusion-pattern: org/activiti
           uploaded-artifacts-retention-days: '1'
+          docker-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          docker-password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
       - name: Upload surefire reports
         if: always()
