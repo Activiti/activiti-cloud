@@ -58,6 +58,8 @@ jobs:
           skip_checkout: true
       - name: Ensure SHA pinned actions
         uses: hyland/github-actions-ensure-sha-pinned-actions@v2.1.1
+        with:
+          lock-aware: 'true'
       - name: Ensure all actions are covered by Dependabot
         uses: Alfresco/alfresco-build-tools/.github/actions/dependabot-missing-actions-check@v19.16.0
 
