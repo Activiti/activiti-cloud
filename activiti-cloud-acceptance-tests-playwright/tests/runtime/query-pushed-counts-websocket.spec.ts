@@ -20,7 +20,7 @@ import { startCatalogProcessWithFirstTask } from '../../flows/start-process-with
 import type { PushedCountsSubscription } from '../../services/notifications';
 import { openPushedCountsSubscription } from '../../services/notifications';
 
-activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', () => {
+activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', { tag: ['@destructive'] }, () => {
     let activeSubscription: PushedCountsSubscription | undefined;
     let processIds: string[] = [];
 
