@@ -34,34 +34,32 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Check dependabot build
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@v19.16.0
         with:
           dependabot-error-message: "This PR requires additional validation, please set the milestone to 'Validating' or ask a reviewer to approve it."
           none-error-message: "Fork PRs cannot be validated in this repository."
       - name: dependabot check
         id: dependabot
         if: ${{ github.event_name == 'push' }}
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@v19.16.0
         with:
           gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
           actor: "dependabot[bot]"
           label: github_actions
       - name: Check skip tests
         id: check-skip-tests
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@v19.16.0
         with:
           gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
           label: skip-tests
       - name: pre-commit
-        uses: Alfresco/alfresco-build-tools/.github/actions/pre-commit@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/pre-commit@v19.16.0
         with:
           skip_checkout: true
       - name: Ensure SHA pinned actions
-        uses: hyland/github-actions-ensure-sha-pinned-actions@fix/AAE-55457-github-action-lock-option
-        with:
-          lock-aware: 'true'
+        uses: hyland/github-actions-ensure-sha-pinned-actions@v2.1.1
       - name: Ensure all actions are covered by Dependabot
-        uses: Alfresco/alfresco-build-tools/.github/actions/dependabot-missing-actions-check@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/dependabot-missing-actions-check@v19.16.0
 
   create-tag:
     runs-on: ubuntu-latest
@@ -78,7 +76,7 @@ jobs:
         with:
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-tag@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-tag@v19.16.0
         if: github.event_name == 'push'
         id: tag
         env:
@@ -158,7 +156,7 @@ jobs:
           )
           echo "modules=$MODULES" >> "$GITHUB_OUTPUT"
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -197,7 +195,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - id: scan
-        uses: Alfresco/alfresco-build-tools/.github/actions/docker-scan-image-dirs@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/docker-scan-image-dirs@v19.16.0
 
       - id: transform
         name: Transform docker image matrix
@@ -235,7 +233,7 @@ jobs:
           ref: ${{ needs.create-tag.outputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -325,7 +323,7 @@ jobs:
           # analyse the diff instead of falling back to a whole-file analysis
           fetch-depth: 0
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/sonar-scan-on-built-project@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/sonar-scan-on-built-project@v19.16.0
         env:
           MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -348,6 +346,9 @@ jobs:
       needs.pre-checks.outputs.skip != 'true'
       && needs.pre-checks.outputs.skip-tests != 'true'
       && needs.maven-build.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
     uses: ./.github/workflows/_reusable-playwright-tests.yml
     with:
       ref: ${{ needs.create-tag.outputs.ref }}
@@ -358,9 +359,6 @@ jobs:
       ACCEPTANCE_HRADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_HRADMIN_PASSWORD }}
       ACCEPTANCE_PROCESSADMINUSER_PASSWORD: ${{ secrets.ACCEPTANCE_PROCESSADMINUSER_PASSWORD }}
       ACCEPTANCE_TESTADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_TESTADMIN_PASSWORD }}
-      RANCHER2_URL: ${{ secrets.RANCHER2_URL }}
-      RANCHER2_ACCESS_KEY: ${{ secrets.RANCHER2_ACCESS_KEY }}
-      RANCHER2_SECRET_KEY: ${{ secrets.RANCHER2_SECRET_KEY }}
       REPORT_PORTAL_TOKEN: ${{ secrets.REPORT_PORTAL_TOKEN }}
       REPORT_PORTAL_URL: ${{ secrets.REPORT_PORTAL_URL }}
 
@@ -439,6 +437,10 @@ jobs:
       && needs.maven-build-common.result == 'success'
       && needs.maven-build.result == 'success'
       && needs.maven-build-dependencies-bom.result == 'success'
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -451,6 +453,7 @@ jobs:
           maven-version: ${{ env.MAVEN_VERSION }}
           nexus-username: ${{ secrets.NEXUS_USERNAME }}
           nexus-password: ${{ secrets.NEXUS_PASSWORD }}
+          cloudsmith-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
 
   publish:
     runs-on: ubuntu-latest
@@ -479,6 +482,10 @@ jobs:
         )
         || needs.pre-checks.outputs.skip-tests == 'true'
       )
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -491,6 +498,7 @@ jobs:
           maven-version: ${{ env.MAVEN_VERSION }}
           nexus-username: ${{ secrets.NEXUS_USERNAME }}
           nexus-password: ${{ secrets.NEXUS_PASSWORD }}
+          cloudsmith-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
 
   propagate-maven:
     runs-on: ubuntu-latest
@@ -503,7 +511,7 @@ jobs:
       DEVELOPMENT_BRANCH: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@v19.16.0
         with:
           version: ${{ needs.create-tag.outputs.version }}
           auto-merge: "true"
@@ -539,7 +547,7 @@ jobs:
       - name: Use preview updatebot config
         shell: bash
         run: cp .jx/updatebot-preview.yaml .jx/updatebot.yaml
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@v19.16.0
         env:
           ACTIVITI_CLOUD_VERSION: ${{ needs.create-tag.outputs.version }}
           BUILD_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -578,7 +586,7 @@ jobs:
 
       - name: Close preview PRs if source PR closed while propagating
         if: ${{ steps.source-pr-state.outputs.state != 'OPEN' }}
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@v19.16.0
         with:
           source-pr-number: ${{ github.event.pull_request.number }}
           source-pr-state: ${{ steps.source-pr-state.outputs.state }}
@@ -612,7 +620,7 @@ jobs:
           yq -i e '.activiti-cloud-connector.image.tag = env(VERSION)' values.yaml
           yq -i e '.activiti-cloud-identity-adapter.image.tag = env(VERSION)' values.yaml
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/setup-helm-docs@v19.7.1
+      - uses: Alfresco/alfresco-build-tools/.github/actions/setup-helm-docs@v19.16.0
       - name: Update helm docs
         working-directory: ${{ env.FULL_CHART_DIR}}
         run: helm-docs
@@ -664,6 +672,6 @@ jobs:
     if: always() && failure() && github.event_name == 'push'
     steps:
       - name: Teams Notification
-        uses: Alfresco/alfresco-build-tools/.github/actions/send-teams-notification@v19.7.1
+        uses: Alfresco/alfresco-build-tools/.github/actions/send-teams-notification@v19.16.0
         with:
           webhook-url: ${{ secrets.TEAMS_NOTIFICATION_WORKFLOW_WEBHOOK }}

@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.liquibase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,19 +46,88 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
     }
 
     @Test
-    void shouldCreateRootUnlinkedStartDateIndexForProcessInstance() {
+    void shouldCreateRootUnlinkedStartDateCoveringIndexForProcessInstance() {
         var index = jdbcTemplate.queryForMap(
             """
-            SELECT pg_get_indexdef(indexrelid), pg_get_expr(indpred, indrelid)
+            SELECT pg_get_indexdef(indexrelid), pg_get_expr(indpred, indrelid), indisvalid
             FROM pg_index
-            WHERE indexrelid = 'pi_root_unlinked_startdate_idx'::regclass
+            WHERE indexrelid = 'pi_root_unlinked_startdate_name_idx'::regclass
             """
         );
 
-        assertThat(index.get("pg_get_indexdef")).asString().contains("start_date DESC NULLS LAST");
-        assertThat(index).containsEntry(
-            "pg_get_expr",
-            "((parent_id IS NULL) AND ((linked_process_instance_id IS NULL) OR (linked_process_instance_type IS NULL)))"
+        assertThat(index)
+            .containsEntry(
+                "pg_get_expr",
+                "((parent_id IS NULL) AND ((linked_process_instance_id IS NULL) OR (linked_process_instance_type IS NULL)))"
+            )
+            .containsEntry("indisvalid", true)
+            .extractingByKey("pg_get_indexdef")
+            .asString()
+            .contains("start_date DESC NULLS LAST", "INCLUDE (id, name)");
+    }
+
+    @Test
+    void shouldCreateUnassignedTaskStatusCoveringIndex() {
+        var index = jdbcTemplate.queryForMap(
+            """
+            SELECT pg_get_indexdef(indexrelid), pg_get_expr(indpred, indrelid), indisvalid
+            FROM pg_index
+            WHERE indexrelid = 'idx_task_status_unassigned'::regclass
+            """
         );
+
+        assertThat(index)
+            .containsEntry("pg_get_expr", "(assignee IS NULL)")
+            .containsEntry("indisvalid", true)
+            .extractingByKey("pg_get_indexdef")
+            .asString()
+            .contains("USING btree (status) INCLUDE (id)");
+    }
+
+    @Test
+    void shouldDropRootUnlinkedStartDateIndexReplacedByCoveringIndex() {
+        String oldIndex = jdbcTemplate.queryForObject(
+            "SELECT to_regclass('pi_root_unlinked_startdate_idx')::text",
+            String.class
+        );
+
+        assertThat(oldIndex).isNull();
+    }
+
+    @Test
+    void shouldDropRedundantIndexesCoveredByOtherIndexes() {
+        List<String> remaining = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'idx_task_process_var_taskid_processvarid', 'task_process_variable_task_id_idx',
+                'idx_proc_var_defkey_name', 'tcu_taskid_idx',
+                'pcsg_processdefinition_idx', 'pcsu_processdefinition_idx', 'idx_pih_ancestor',
+                'bpmn_sequence_flow_processinstance_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    void shouldKeepIndexesCoveringDroppedRedundantIndexes() {
+        List<String> covering = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'uk_task_process_var', 'process_definition_key_name_value_idx',
+                'task_candidate_user_pkey',
+                'process_candidate_starter_group_pkey', 'process_candidate_starter_user_pkey',
+                'process_instance_hierarchy_pkey',
+                'bpmn_sequence_flow_processinstance_elementid_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(covering).hasSize(7);
     }
 }
