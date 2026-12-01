@@ -113,11 +113,11 @@ export class GraphQlWebSocketClient {
     }
 
     close(): void {
-        this.stopKeepAlive();
         if (this.ws?.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({ type: MESSAGE.CONNECTION_TERMINATE }));
             this.ws.close();
         }
+        this.stopKeepAlive();
         this.ws = undefined;
         this.connectionAcknowledged = false;
     }
@@ -184,7 +184,7 @@ export class GraphQlWebSocketClient {
                 webSocketLogger.debug('sending keep-alive ping');
                 this.ws.send(JSON.stringify({ type: MESSAGE.PING, payload: {} }));
             }
-        }, 30_000);
+        }, 4_000);
     }
 
     private stopKeepAlive(): void {
