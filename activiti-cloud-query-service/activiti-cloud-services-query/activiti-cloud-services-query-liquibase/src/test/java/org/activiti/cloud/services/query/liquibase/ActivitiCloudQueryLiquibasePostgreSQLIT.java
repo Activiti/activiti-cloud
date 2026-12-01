@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.liquibase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -91,5 +92,42 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
         );
 
         assertThat(oldIndex).isNull();
+    }
+
+    @Test
+    void shouldDropRedundantIndexesCoveredByOtherIndexes() {
+        List<String> remaining = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'idx_task_process_var_taskid_processvarid', 'task_process_variable_task_id_idx',
+                'idx_proc_var_defkey_name', 'tcu_taskid_idx',
+                'pcsg_processdefinition_idx', 'pcsu_processdefinition_idx', 'idx_pih_ancestor',
+                'bpmn_sequence_flow_processinstance_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    void shouldKeepIndexesCoveringDroppedRedundantIndexes() {
+        List<String> covering = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'uk_task_process_var', 'process_definition_key_name_value_idx',
+                'task_candidate_user_pkey',
+                'process_candidate_starter_group_pkey', 'process_candidate_starter_user_pkey',
+                'process_instance_hierarchy_pkey',
+                'bpmn_sequence_flow_processinstance_elementid_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(covering).hasSize(7);
     }
 }
