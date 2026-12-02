@@ -17,28 +17,30 @@
 import { activiti, expect } from '../../fixtures/services.fixture';
 import { pollOptions } from '../../config/runtime/timeouts';
 import { startCatalogProcessWithFirstTask } from '../../flows/start-process-with-first-task';
-import { ProcessInstanceStatus } from '../../models/runtime-bundle.models';
-import { TaskStatus } from '../../models/task.models';
 import type { PushedCountsSubscription } from '../../services/notifications';
 import { openPushedCountsSubscription } from '../../services/notifications';
 
-activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', () => {
+activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', { tag: ['@destructive'] }, () => {
     let activeSubscription: PushedCountsSubscription | undefined;
+    let processIds: string[] = [];
 
-    activiti.afterEach(() => {
+    activiti.afterEach(async ({ runtimeBundleServiceTestUser }) => {
         activeSubscription?.close();
         activeSubscription = undefined;
+        for (const processId of processIds) {
+            await runtimeBundleServiceTestUser.processInstances.deleteProcessInstance(processId);
+        }
+        processIds = [];
     });
 
     activiti(
-        'should push count increases as a process is started and its task is claimed',
+        'should push count increases as processes are started and their tasks are claimed',
         async ({
             runtimeBundleServiceTestUser,
             taskServiceTestUser,
-            queryServiceTestUser,
             testUserContext,
         }) => {
-            let taskId = '';
+            let taskIds: string[] = [];
             let runningCountBeforeStart = 0;
             let assignedCountBeforeClaim = 0;
             let queuedCountBeforeStart = 0;
@@ -51,21 +53,28 @@ activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', () =
             });
 
             await activiti.step('And records the current running process and queued task counts', async () => {
-                runningCountBeforeStart = await queryServiceTestUser.processInstances.countProcessInstances({
-                    status: [ProcessInstanceStatus.RUNNING],
-                });
-                queuedCountBeforeStart = await queryServiceTestUser.tasks.countTasks({
-                    status: [TaskStatus.CREATED],
-                });
+                const startTime = Date.now();
+                while (Date.now() - startTime < 30_000) {
+                    const counts = activeSubscription!.getLatestCounts();
+                    if (counts.runningProcesses && counts.queuedTasks && counts.assignedTasks) {
+                        runningCountBeforeStart = counts.runningProcesses.count;
+                        queuedCountBeforeStart = counts.queuedTasks.count;
+                        break;
+                    }
+                    await new Promise((resolve) => setTimeout(resolve, 100));
+                }
             });
 
-            await activiti.step('When a process with an unassigned task is started', async () => {
-                const { task } = await startCatalogProcessWithFirstTask(
-                    runtimeBundleServiceTestUser,
-                    taskServiceTestUser,
-                    'PROCESS_INSTANCE_WITH_SINGLE_TASK_AND_USER_CANDIDATES'
-                );
-                taskId = task.id;
+            await activiti.step('When 3 processes with unassigned tasks are started', async () => {
+                for (let i = 0; i < 3; i++) {
+                    const { processInstance, task } = await startCatalogProcessWithFirstTask(
+                        runtimeBundleServiceTestUser,
+                        taskServiceTestUser,
+                        'PROCESS_INSTANCE_WITH_SINGLE_TASK_AND_USER_CANDIDATES'
+                    );
+                    processIds.push(processInstance.id);
+                    taskIds.push(task.id);
+                }
             });
 
             await activiti.step('Then the running process count increases', async () => {
@@ -84,15 +93,14 @@ activiti.describe('Runtime — Query Pushed Counts WebSocket Subscription', () =
                         pollOptions()
                     )
                     .toBeGreaterThan(queuedCountBeforeStart);
-                assignedCountBeforeClaim = await queryServiceTestUser.tasks.countTasks({
-                    status: [TaskStatus.ASSIGNED],
-                    assignee: [testUserContext.username],
-                });
+                assignedCountBeforeClaim = activeSubscription!.getLatestCounts().assignedTasks?.count ?? 0;
             });
 
-            await activiti.step('When the user claims the task', async () => {
-                const response = await taskServiceTestUser.tasks.claimTask(taskId);
-                expect(response.httpStatus).toBeLessThan(300);
+            await activiti.step('When the user claims all tasks', async () => {
+                for (const taskId of taskIds) {
+                    const response = await taskServiceTestUser.tasks.claimTask(taskId);
+                    expect(response.httpStatus).toBeLessThan(300);
+                }
             });
 
             await activiti.step('Then the assigned task count increases', async () => {

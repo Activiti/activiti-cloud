@@ -25,7 +25,7 @@ const MESSAGE = {
     CONNECTION_ACK: 'connection_ack',
     CONNECTION_ERROR: 'connection_error',
     CONNECTION_INIT: 'connection_init',
-    CONNECTION_TERMINATE: 'connection_terminate',
+    ERROR: 'error',
     NEXT: 'next',
     PING: 'ping',
     PONG: 'pong',
@@ -41,11 +41,18 @@ export interface GraphQlSubscribePayload {
 type GraphQlNextHandler = (data: unknown) => void;
 type GraphQlErrorHandler = (error: Error) => void;
 
+interface AckWaiter {
+    resolve: () => void;
+    reject: (error: Error) => void;
+}
+
 export class GraphQlWebSocketClient {
     private ws: WebSocket | undefined;
     private connectionAcknowledged = false;
     private readonly nextHandlers: GraphQlNextHandler[] = [];
     private readonly errorHandlers: GraphQlErrorHandler[] = [];
+    private readonly ackWaiters: Set<AckWaiter> = new Set();
+    private keepAliveIntervalId: NodeJS.Timeout | undefined;
 
     constructor(
         private readonly url: string,
@@ -64,11 +71,23 @@ export class GraphQlWebSocketClient {
         }
 
         this.ws = new WebSocket(this.url, GRAPHQL_WS_SUBPROTOCOL, { headers });
-        this.ws.on('open', () => this.sendConnectionInit());
+        this.ws.on('open', () => {
+            this.sendConnectionInit();
+            this.startKeepAlive();
+        });
         this.ws.on('message', (raw) => this.handleMessage(raw));
         this.ws.on('error', (error) => this.notifyError(formatGraphqlWsError(error)));
         this.ws.on('close', (code, reason) => {
-            webSocketLogger.debug(`closed WebSocket closed: code=${code} reason=${reason.toString()}`);
+            this.stopKeepAlive();
+            this.connectionAcknowledged = false;
+
+            const error = code !== 1000 ? new Error(`WebSocket closed with code ${code}: ${reason.toString()}`) : null;
+            if (error) {
+                this.notifyError(error);
+                this.ackWaiters.forEach((waiter) => waiter.reject(error));
+            }
+            this.ackWaiters.clear();
+            webSocketLogger.debug(`WebSocket closed: code=${code} reason=${reason.toString()}`);
         });
     }
 
@@ -81,13 +100,34 @@ export class GraphQlWebSocketClient {
     }
 
     async waitForConnectionAck(timeoutMs = 15_000): Promise<void> {
-        const startedAt = Date.now();
-        while (!this.connectionAcknowledged) {
-            if (Date.now() - startedAt >= timeoutMs) {
-                throw new Error(`GraphQL WebSocket connection_ack not received within ${timeoutMs}ms`);
-            }
-            await sleep(100);
+        if (this.connectionAcknowledged) {
+            return;
         }
+
+        await new Promise<void>((resolve, reject) => {
+            const cleanup = () => {
+                clearTimeout(timer);
+                this.ackWaiters.delete(waiter);
+            };
+
+            const timer = setTimeout(() => {
+                cleanup();
+                reject(new Error(`GraphQL WebSocket connection_ack not received within ${timeoutMs}ms`));
+            }, timeoutMs);
+
+            const waiter: AckWaiter = {
+                resolve: () => {
+                    cleanup();
+                    resolve();
+                },
+                reject: (e: Error) => {
+                    cleanup();
+                    reject(e);
+                },
+            };
+
+            this.ackWaiters.add(waiter);
+        });
     }
 
     async subscribe(payload: GraphQlSubscribePayload, timeoutMs = 15_000): Promise<void> {
@@ -108,12 +148,20 @@ export class GraphQlWebSocketClient {
     }
 
     close(): void {
-        if (this.ws?.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({ type: MESSAGE.CONNECTION_TERMINATE }));
-            this.ws.close();
-        }
+        const ws = this.ws;
         this.ws = undefined;
         this.connectionAcknowledged = false;
+        this.stopKeepAlive();
+
+        if (!ws) {
+            return;
+        }
+
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.close(1000);
+        } else if (ws.readyState === WebSocket.CONNECTING) {
+            ws.terminate();
+        }
     }
 
     private sendConnectionInit(): void {
@@ -132,34 +180,56 @@ export class GraphQlWebSocketClient {
     }
 
     private handleMessage(raw: WebSocket.RawData): void {
-        const message = JSON.parse(rawDataToString(raw)) as {
-            type?: string;
-            payload?: { data?: unknown; errors?: unknown[] };
-        };
+        let message: { type?: string; payload?: unknown };
+
+        try {
+            message = JSON.parse(rawDataToString(raw)) as { type?: string; payload?: unknown };
+        } catch (err) {
+            this.notifyError(
+                new Error(
+                    `Failed to parse WebSocket message: ${err instanceof Error ? err.message : String(err)}`
+                )
+            );
+            return;
+        }
 
         switch (message.type) {
             case MESSAGE.CONNECTION_ACK:
                 webSocketLogger.debug('connection_ack received');
                 this.connectionAcknowledged = true;
+                this.ackWaiters.forEach((waiter) => waiter.resolve());
+                this.ackWaiters.clear();
                 break;
             case MESSAGE.CONNECTION_ERROR:
                 this.notifyError(new Error(`GraphQL connection error: ${rawDataToString(raw)}`));
+                break;
+            case MESSAGE.ERROR:
+                this.notifyError(
+                    new Error(
+                        (Array.isArray(message.payload) ? message.payload : [])
+                            .map((part) => formatGraphqlWsError(part).message)
+                            .join('; ')
+                    )
+                );
                 break;
             case MESSAGE.PING:
                 this.ws?.send(JSON.stringify({ type: MESSAGE.PONG, payload: {} }));
                 break;
             case MESSAGE.NEXT:
-                if (message.payload?.errors?.length) {
-                    this.notifyError(
-                        new Error(
-                            message.payload.errors
-                                .map((part) => formatGraphqlWsError(part).message)
-                                .join('; ')
-                        )
-                    );
-                    break;
+                if (typeof message.payload === 'object' && message.payload !== null) {
+                    const payload = message.payload as { data?: unknown; errors?: unknown[] };
+                    if (payload.errors?.length) {
+                        this.notifyError(
+                            new Error(
+                                payload.errors
+                                    .map((part) => formatGraphqlWsError(part).message)
+                                    .join('; ')
+                            )
+                        );
+                        break;
+                    }
+                    this.nextHandlers.forEach((handler) => handler(payload.data));
                 }
-                this.nextHandlers.forEach((handler) => handler(message.payload?.data));
                 break;
             default:
                 webSocketLogger.debug(`ignored GraphQL WS message type: ${message.type ?? 'undefined'}`);
@@ -168,7 +238,26 @@ export class GraphQlWebSocketClient {
 
     private notifyError(error: Error): void {
         webSocketLogger.error(`connection error: ${error.message}`);
+        this.ackWaiters.forEach((waiter) => waiter.reject(error));
+        this.ackWaiters.clear();
         this.errorHandlers.forEach((handler) => handler(error));
+    }
+
+    private startKeepAlive(): void {
+        this.stopKeepAlive();
+        this.keepAliveIntervalId = setInterval(() => {
+            if (this.ws?.readyState === WebSocket.OPEN) {
+                webSocketLogger.debug('sending keep-alive ping');
+                this.ws.send(JSON.stringify({ type: MESSAGE.PING, payload: {} }));
+            }
+        }, 4_000);
+    }
+
+    private stopKeepAlive(): void {
+        if (this.keepAliveIntervalId) {
+            clearInterval(this.keepAliveIntervalId);
+            this.keepAliveIntervalId = undefined;
+        }
     }
 }
 
@@ -183,8 +272,4 @@ function rawDataToString(raw: WebSocket.RawData): string {
         return Buffer.concat(raw).toString();
     }
     return Buffer.from(new Uint8Array(raw)).toString();
-}
-
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
 }
