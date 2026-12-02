@@ -158,6 +158,7 @@ class TransientPayloadCleanupPersistenceTest {
         assertThat(entityManager.find(TaskEntity.class, "task-target")).isNotNull();
         for (String other : List.of("parent", "child", "linked")) {
             assertThat(entityManager.find(ProcessInstanceEntity.class, other).getLastVariableCleanup()).isNull();
+            assertThat(entityManager.find(TaskEntity.class, "task-" + other).getLastVariableCleanup()).isNull();
             assertThat(count("ProcessVariable", other)).isEqualTo(1);
             assertThat(count("TaskVariable", other)).isEqualTo(1);
             assertThat(
@@ -175,6 +176,7 @@ class TransientPayloadCleanupPersistenceTest {
         new TransientRuntimeVariableCleanup(entityManager).cleanup(List.of(new CloudProcessStartedEventImpl(process)));
 
         assertThat(entityManager.find(ProcessInstanceEntity.class, "running").getLastVariableCleanup()).isNull();
+        assertThat(entityManager.find(TaskEntity.class, "task-running").getLastVariableCleanup()).isNull();
         assertThat(count("ProcessVariable", "running")).isEqualTo(1);
         assertThat(count("TaskVariable", "running")).isEqualTo(1);
     }
@@ -186,6 +188,10 @@ class TransientPayloadCleanupPersistenceTest {
         seed("other");
         for (int i = 0; i < 110; i++) {
             var context = new IntegrationContextEntity();
+            var task = new TaskEntity();
+            task.setId("bulk-task-" + i);
+            task.setProcessInstanceId("target");
+            entityManager.persist(task);
             context.setId("bulk-" + i);
             context.setProcessInstanceId("target");
             context.setInBoundVariables(new HashMap<>(Map.of("input", "secret")));
@@ -193,6 +199,9 @@ class TransientPayloadCleanupPersistenceTest {
             context.setErrorMessage("execution error");
             entityManager.persist(context);
         }
+        var standaloneTask = new TaskEntity();
+        standaloneTask.setId("standalone");
+        entityManager.persist(standaloneTask);
         var process = new ProcessInstanceImpl();
         process.setId("target");
         CloudRuntimeEvent<?, ?> terminal = state.equals("completed")
@@ -224,6 +233,13 @@ class TransientPayloadCleanupPersistenceTest {
                 )
                 .getSingleResult()
         ).isEqualTo(111L);
+        var timestamps = entityManager
+            .createQuery("select t.lastVariableCleanup from Task t where t.processInstanceId = 'target'", Instant.class)
+            .getResultList();
+        var processTimestamp = entityManager.find(ProcessInstanceEntity.class, "target").getLastVariableCleanup();
+        assertThat(timestamps).hasSize(111).containsOnly(processTimestamp);
+        assertThat(entityManager.find(TaskEntity.class, "task-other").getLastVariableCleanup()).isNull();
+        assertThat(entityManager.find(TaskEntity.class, "standalone").getLastVariableCleanup()).isNull();
         var other = entityManager.find(IntegrationContextEntity.class, "integration-other");
         assertThat(other.getInBoundVariables()).containsEntry("input", "secret");
         assertThat(other.getOutBoundVariables()).containsEntry("output", "secret");
@@ -282,6 +298,11 @@ class TransientPayloadCleanupPersistenceTest {
                 .setParameter("previous", previous.atOffset(ZoneOffset.UTC))
                 .setParameter("id", processId)
                 .executeUpdate();
+            entityManager
+                .createNativeQuery("update task set last_variable_cleanup = :previous where process_instance_id = :id")
+                .setParameter("previous", previous.atOffset(ZoneOffset.UTC))
+                .setParameter("id", processId)
+                .executeUpdate();
         }
         entityManager.getTransaction().commit();
         entityManager.getTransaction().begin();
@@ -303,6 +324,9 @@ class TransientPayloadCleanupPersistenceTest {
         assertThat(entityManager.find(ProcessInstanceEntity.class, processId).getLastVariableCleanup()).isEqualTo(
             previous
         );
+        assertThat(entityManager.find(TaskEntity.class, "task-" + processId).getLastVariableCleanup()).isEqualTo(
+            previous
+        );
         assertThat(count("ProcessVariable", processId)).isEqualTo(1);
         assertThat(count("TaskVariable", processId)).isEqualTo(1);
         assertThat(
@@ -320,8 +344,13 @@ class TransientPayloadCleanupPersistenceTest {
         var process = new ProcessInstanceEntity();
         process.setId("empty");
         entityManager.persist(process);
+        var task = new TaskEntity();
+        task.setId("task-empty");
+        task.setProcessInstanceId("empty");
+        entityManager.persist(task);
         entityManager.flush();
         assertThat(process.getLastVariableCleanup()).isNull();
+        assertThat(task.getLastVariableCleanup()).isNull();
         var terminal = terminalEvent("empty", state);
 
         Instant started = Instant.now();
@@ -343,6 +372,10 @@ class TransientPayloadCleanupPersistenceTest {
         Instant previous = Instant.parse("2000-01-01T00:00:00Z");
         entityManager
             .createNativeQuery("update process_instance set last_variable_cleanup = :previous where id = 'repeated'")
+            .setParameter("previous", previous.atOffset(ZoneOffset.UTC))
+            .executeUpdate();
+        entityManager
+            .createNativeQuery("update task set last_variable_cleanup = :previous where id = 'task-repeated'")
             .setParameter("previous", previous.atOffset(ZoneOffset.UTC))
             .executeUpdate();
         entityManager.clear();
@@ -374,6 +407,13 @@ class TransientPayloadCleanupPersistenceTest {
             .getSingleResult();
         assertThat(stored.getOffset()).isEqualTo(ZoneOffset.UTC);
         assertThat(stored.toInstant()).isEqualTo(process.getLastVariableCleanup());
+        var task = entityManager.find(TaskEntity.class, "task-" + processId);
+        assertThat(task.getLastVariableCleanup()).isEqualTo(process.getLastVariableCleanup());
+        var storedTaskTimestamp = (OffsetDateTime) entityManager
+            .createNativeQuery("select last_variable_cleanup from task where id = :id")
+            .setParameter("id", task.getId())
+            .getSingleResult();
+        assertThat(storedTaskTimestamp.toInstant()).isEqualTo(task.getLastVariableCleanup());
     }
 
     private long count(String entity, String processId) {

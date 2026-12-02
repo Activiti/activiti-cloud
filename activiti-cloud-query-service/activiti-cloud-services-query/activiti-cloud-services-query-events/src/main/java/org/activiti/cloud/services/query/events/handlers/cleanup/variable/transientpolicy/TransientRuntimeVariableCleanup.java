@@ -51,6 +51,12 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
     where id = :processInstanceId
     """;
 
+    public static final String UPDATE_TASK_LAST_VARIABLE_CLEANUP = """
+    update task
+    set last_variable_cleanup = :cleanupTime
+    where process_instance_id = :processInstanceId
+    """;
+
     private final EntityManager entityManager;
 
     public TransientRuntimeVariableCleanup(EntityManager entityManager) {
@@ -82,10 +88,17 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
         int deletedProcessVariables = getDeletedProcessVariables(processInstanceId);
 
         int clearedIntegrationContexts = clearIntegrationVariablePayloads(processInstanceId);
+        OffsetDateTime cleanupTime = OffsetDateTime.now(ZoneOffset.UTC);
+
+        entityManager
+            .createNativeQuery(UPDATE_TASK_LAST_VARIABLE_CLEANUP)
+            .setParameter("cleanupTime", cleanupTime)
+            .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
+            .executeUpdate();
 
         entityManager
             .createNativeQuery(UPDATE_LAST_VARIABLE_CLEANUP)
-            .setParameter("cleanupTime", OffsetDateTime.now(ZoneOffset.UTC))
+            .setParameter("cleanupTime", cleanupTime)
             .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
             .executeUpdate();
 
