@@ -40,6 +40,7 @@ import org.activiti.api.runtime.shared.security.SecurityManager;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
 import org.activiti.cloud.common.error.attributes.ErrorAttributesMessageSanitizer;
 import org.activiti.cloud.conf.QueryRestWebMvcAutoConfiguration;
+import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.app.repository.EntityFinder;
 import org.activiti.cloud.services.query.app.repository.ProcessDefinitionRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
@@ -72,11 +73,14 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @WebMvcTest(ProcessInstanceController.class)
-@Import(
-    { QueryRestWebMvcAutoConfiguration.class, CommonModelAutoConfiguration.class, AlfrescoWebAutoConfiguration.class }
-)
+@Import({
+    QueryRestWebMvcAutoConfiguration.class,
+    CommonModelAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+})
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
 @WithMockUser
@@ -126,10 +130,19 @@ class ProcessInstanceControllerTest {
     private ProcessInstanceHierarchyRepository processInstanceHierarchyRepository;
 
     @MockitoBean
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoBean
     private EntityManagerFactory entityManagerFactory;
 
     @MockitoBean
     private ProcessInstanceService processInstanceService;
+
+    @MockitoBean
+    private ProcessInstanceLinkService processInstanceLinkService;
+
+    @MockitoBean
+    private ApplicationRepository applicationRepository;
 
     @BeforeEach
     void setUp() {
@@ -274,7 +287,7 @@ class ProcessInstanceControllerTest {
     void should_return_InternalServerError_when_linkProcessInstances() throws Exception {
         RuntimeException generic = new RuntimeException("boom");
         doThrow(generic)
-            .when(processInstanceService)
+            .when(processInstanceLinkService)
             .linkProcessInstances(
                 "mainProcessInstanceId",
                 List.of("orphanProcessInstanceId1", "orphanProcessInstanceId2"),

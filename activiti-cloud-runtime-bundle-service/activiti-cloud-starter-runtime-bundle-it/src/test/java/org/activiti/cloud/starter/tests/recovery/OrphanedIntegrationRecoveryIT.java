@@ -42,8 +42,6 @@ import org.activiti.cloud.common.feature.FeatureToggleAutoConfiguration;
 import org.activiti.cloud.common.messaging.functional.ConnectorBinding;
 import org.activiti.cloud.common.messaging.functional.ConsumerConnector;
 import org.activiti.cloud.common.messaging.functional.InputBinding;
-import org.activiti.cloud.services.events.configuration.RuntimeBundleProperties;
-import org.activiti.cloud.services.events.listeners.ProcessEngineEventsAggregator;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.services.test.containers.RabbitMQContainerApplicationInitializer;
 import org.activiti.cloud.starter.rb.configuration.ActivitiRuntimeBundle;
@@ -51,6 +49,7 @@ import org.activiti.engine.ManagementService;
 import org.activiti.engine.RepositoryService;
 import org.activiti.engine.RuntimeService;
 import org.activiti.engine.integration.IntegrationContextService;
+import org.activiti.services.connectors.channel.AggregateIntegrationEventCmdFactory;
 import org.activiti.services.connectors.channel.IntegrationRequestBuilder;
 import org.activiti.services.connectors.channel.ServiceTaskIntegrationErrorEventHandler;
 import org.activiti.services.connectors.recovery.OrphanedIntegrationRecoveryConfiguration;
@@ -89,6 +88,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Verifies the crash-recovery contract for service tasks: when a connector crashes mid-execution,
@@ -245,17 +245,8 @@ class OrphanedIntegrationRecoveryIT {
             )
             .isEqualTo(1L);
 
-        if (functionRouterEnabled) {
-            // Function router ACKs the message on receipt before routing it to the connector.
-            // On crash the message is already gone — ctx2's connector should never receive it.
-            await()
-                .during(Duration.ofSeconds(5))
-                .atMost(Duration.ofSeconds(6))
-                .until(() -> !integrationRequestReceived.get());
-        } else {
-            // MANUAL ACK + resetConnection causes the broker to redeliver the message to ctx2.
-            await().atMost(Duration.ofSeconds(30)).until(integrationRequestReceived::get);
-        }
+        // MANUAL ACK + resetConnection causes the broker to redeliver the message to ctx2.
+        await().atMost(Duration.ofSeconds(30)).until(integrationRequestReceived::get);
 
         var errorHandler = AopTestUtils.<ServiceTaskIntegrationErrorEventHandler>getTargetObject(
             ctx2.getBean(ServiceTaskIntegrationErrorEventHandler.class)
@@ -312,13 +303,16 @@ class OrphanedIntegrationRecoveryIT {
         // ctx1's own scheduler is disabled: its lock acquisition below is manual/simulated only,
         // so it never competes with itself for the "orphanedIntegrationRecovery" lock.
         ctx1 = buildLightweightContext(false);
-        ctx2 = buildLightweightContext(true);
 
         var lockConfig = new LockConfiguration(Instant.now(), LOCK_NAME, Duration.ofMinutes(5), Duration.ZERO);
 
         // ctx1 acquires the lock, simulating ctx1's scheduler running
         var ctx1Lock = ctx1.getBean(LockProvider.class).lock(lockConfig);
         assertThat(ctx1Lock).as("ctx1 should acquire the scheduler lock").isPresent();
+
+        // ctx2 is started only after ctx1 holds the lock: otherwise its scheduler (every second) could
+        // grab the lock first and make ctx1's acquisition fail
+        ctx2 = buildLightweightContext(true);
 
         var jdbcTemplate = new JdbcTemplate(ctx2.getBean(DataSource.class));
         var lockUntilBefore = lockUntil(jdbcTemplate);
@@ -450,6 +444,16 @@ class OrphanedIntegrationRecoveryIT {
         ServiceTaskIntegrationErrorEventHandler serviceTaskIntegrationErrorEventHandler() {
             return mock(ServiceTaskIntegrationErrorEventHandler.class);
         }
+
+        @Bean
+        RepositoryService repositoryService() {
+            return mock(RepositoryService.class);
+        }
+
+        @Bean
+        JsonMapper jsonMapper() {
+            return JsonMapper.builder().build();
+        }
     }
 
     @SpringBootApplication
@@ -475,16 +479,14 @@ class OrphanedIntegrationRecoveryIT {
             RuntimeService runtimeService,
             IntegrationContextService integrationContextService,
             ManagementService managementService,
-            RuntimeBundleProperties runtimeBundleProperties,
-            ProcessEngineEventsAggregator processEngineEventsAggregator
+            AggregateIntegrationEventCmdFactory aggregateIntegrationEventCmdFactory
         ) {
             return spy(
                 new ServiceTaskIntegrationErrorEventHandler(
                     runtimeService,
                     integrationContextService,
                     managementService,
-                    runtimeBundleProperties,
-                    processEngineEventsAggregator
+                    aggregateIntegrationEventCmdFactory
                 )
             );
         }

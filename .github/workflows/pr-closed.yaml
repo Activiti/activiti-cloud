@@ -13,6 +13,9 @@ env:
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -27,18 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up kubectl
-        uses: azure/setup-kubectl@829323503d1be3d00ca8346e5391ca0b07a9ab0d # v5.1.0
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
-          version: v1.19.6
+          aws-region: us-east-2
+          role-to-assume: ${{ vars.ACTIVITI_EKS_ROLE_ARN }}
 
-      - name: Set up rancher
-        uses: Alfresco/alfresco-build-tools/.github/actions/setup-rancher-cli@567a9393acca033008ce34eafcb200469e4ea2f5 # v18.27.0
-        with:
-          url: ${{ secrets.RANCHER2_URL }}
-          access-key: ${{ secrets.RANCHER2_ACCESS_KEY }}
-          secret-key: ${{ secrets.RANCHER2_SECRET_KEY }}
-          context: ${{ env.CLUSTER_NAME }}
+      - name: Set up kubeconfig
+        run: aws eks update-kubeconfig --name "$CLUSTER_NAME"
 
       - id: pw-profile
         uses: ./.github/actions/load-playwright-profile-config
@@ -79,3 +78,17 @@ jobs:
         run: |
           echo "Delete Docker images for $(cat VERSION)"
           make docker-delete-all
+
+  cleanup-preview-prs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Close downstream preview PRs for this source PR only
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
+        with:
+          source-pr-number: ${{ github.event.pull_request.number }}
+          source-pr-state: ${{ github.event.pull_request.state }}
+          github-token: ${{ secrets.BOT_GITHUB_TOKEN }}

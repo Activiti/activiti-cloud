@@ -17,7 +17,9 @@ package org.activiti.cloud.conf;
 
 import org.activiti.cloud.services.query.ProcessDiagramGeneratorWrapper;
 import org.activiti.cloud.services.query.rest.ApplicationAdminController;
+import org.activiti.cloud.services.query.rest.ApplicationAdminControllerV2;
 import org.activiti.cloud.services.query.rest.ApplicationController;
+import org.activiti.cloud.services.query.rest.ApplicationControllerV2;
 import org.activiti.cloud.services.query.rest.CommonExceptionHandlerQuery;
 import org.activiti.cloud.services.query.rest.IntegrationContextAdminController;
 import org.activiti.cloud.services.query.rest.ProcessDefinitionAdminController;
@@ -58,40 +60,40 @@ import org.springframework.data.rest.webmvc.config.RepositoryRestConfigurer;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 
 @AutoConfiguration
-@Import(
-    {
-        CommonExceptionHandlerQuery.class,
-        SerializationViewResponseBodyAdvice.class,
-        ProcessDefinitionAdminController.class,
-        ProcessDefinitionController.class,
-        ProcessInstanceAdminController.class,
-        ProcessInstanceController.class,
-        ProcessInstanceDeleteController.class,
-        ProcessInstanceDiagramAdminController.class,
-        ProcessInstanceDiagramController.class,
-        ProcessInstanceTasksAdminController.class,
-        ProcessInstanceTasksController.class,
-        ProcessInstanceVariableAdminController.class,
-        ProcessInstanceVariableController.class,
-        ProcessModelAdminController.class,
-        ProcessModelController.class,
-        TaskAdminController.class,
-        TaskController.class,
-        TaskDeleteController.class,
-        TaskVariableAdminController.class,
-        TaskVariableController.class,
-        ServiceTaskAdminController.class,
-        ProcessInstanceServiceTasksAdminController.class,
-        ServiceTaskIntegrationContextAdminController.class,
-        ApplicationController.class,
-        ApplicationAdminController.class,
-        IntegrationContextAdminController.class,
-        ProcessInstanceBpmnActivitiesAdminController.class,
-        ProcessInstanceSequenceFlowsAdminController.class,
-        CountController.class,
-        CountAdminController.class,
-    }
-)
+@Import({
+    CommonExceptionHandlerQuery.class,
+    SerializationViewResponseBodyAdvice.class,
+    ProcessDefinitionAdminController.class,
+    ProcessDefinitionController.class,
+    ProcessInstanceAdminController.class,
+    ProcessInstanceController.class,
+    ProcessInstanceDeleteController.class,
+    ProcessInstanceDiagramAdminController.class,
+    ProcessInstanceDiagramController.class,
+    ProcessInstanceTasksAdminController.class,
+    ProcessInstanceTasksController.class,
+    ProcessInstanceVariableAdminController.class,
+    ProcessInstanceVariableController.class,
+    ProcessModelAdminController.class,
+    ProcessModelController.class,
+    TaskAdminController.class,
+    TaskController.class,
+    TaskDeleteController.class,
+    TaskVariableAdminController.class,
+    TaskVariableController.class,
+    ServiceTaskAdminController.class,
+    ProcessInstanceServiceTasksAdminController.class,
+    ServiceTaskIntegrationContextAdminController.class,
+    ApplicationController.class,
+    ApplicationControllerV2.class,
+    ApplicationAdminController.class,
+    ApplicationAdminControllerV2.class,
+    IntegrationContextAdminController.class,
+    ProcessInstanceBpmnActivitiesAdminController.class,
+    ProcessInstanceSequenceFlowsAdminController.class,
+    CountController.class,
+    CountAdminController.class,
+})
 @PropertySource("classpath:query-rest.properties")
 public class QueryRestControllersAutoConfiguration {
 

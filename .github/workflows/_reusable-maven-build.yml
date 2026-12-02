@@ -12,17 +12,19 @@ on:
     secrets:
       BOT_GITHUB_TOKEN:
         required: true
-      NEXUS_USERNAME:
-        required: true
-      NEXUS_PASSWORD:
-        required: true
       DOCKERHUB_USERNAME:
         required: true
       DOCKERHUB_PASSWORD:
         required: true
 
+env:
+  MAVEN_VERSION: "3.10.0"
+
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
     name: maven-build (${{ matrix.short-name }})
     runs-on: ubuntu-latest
     strategy:
@@ -35,13 +37,17 @@ jobs:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@567a9393acca033008ce34eafcb200469e4ea2f5 # v18.27.0
-        env:
-          MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+      - name: Authenticate with Cloudsmith
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
+        with:
+          oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
+          verify-auth: "true"
+
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
         with:
           java-version: '25'
           java-distribution: 'corretto'
+          maven-version: ${{ env.MAVEN_VERSION }}
           reuse-testcontainers: 'true'
           maven-command: >-
             install -T 1C -Dskip.common.tests=true -DskipTests=true -DskipITs=true -Dswagger.skip

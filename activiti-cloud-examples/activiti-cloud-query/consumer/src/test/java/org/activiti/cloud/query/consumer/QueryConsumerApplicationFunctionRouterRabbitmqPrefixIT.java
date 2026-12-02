@@ -47,6 +47,12 @@ public class QueryConsumerApplicationFunctionRouterRabbitmqPrefixIT extends Quer
 
     @Test
     @Override
+    void anonymousRabbitQueues() {
+        assertThat(binderFactoryListenerTestContext.getAnonymousQueues()).isEmpty();
+    }
+
+    @Test
+    @Override
     void rabbitExchanges() {
         assertThat(binderFactoryListenerTestContext.getExchanges())
             .isNotEmpty()

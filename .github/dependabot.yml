@@ -17,6 +17,24 @@ updates:
         versions:
           - ">= 4.0"
 
+  - package-ecosystem: "docker"
+    directories:
+      - "/activiti-cloud-examples/activiti-cloud-identity-adapter"
+      - "/activiti-cloud-examples/activiti-cloud-query"
+      - "/activiti-cloud-examples/example-cloud-connector"
+      - "/activiti-cloud-examples/example-runtime-bundle"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      docker:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
   - package-ecosystem: "github-actions"
     directories:
     - "/"
@@ -27,6 +45,7 @@ updates:
     - "/.github/actions/maven-deploy"
     - "/.github/actions/playwright-run"
     - "/.github/actions/prepare-preview-for-playwright"
+    - "/.github/actions/slow-tests-report"
     - "/.github/actions/setup-env-for-broker"
     schedule:
       interval: "weekly"
@@ -41,7 +60,7 @@ updates:
           - "patch"
     ignore:
       # Managed by gh aw add. Version-locked to the gh-aw compiler; do not bump.
-      - dependency-name: "github/gh-aw-actions"
+      - dependency-name: "github/gh-aw-actions/*"
 
   - package-ecosystem: "npm"
     directories:

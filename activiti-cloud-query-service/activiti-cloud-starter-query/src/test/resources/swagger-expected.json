@@ -671,6 +671,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "allowSelfService",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
           "name" : "completedBy",
           "in" : "query",
           "schema" : {
@@ -1013,6 +1019,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "allowSelfService",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
           "name" : "completedBy",
           "in" : "query",
           "schema" : {
@@ -1320,6 +1332,12 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "allowSelfService",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
           }
         }, {
           "name" : "completedBy",
@@ -2989,6 +3007,12 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "allowSelfService",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
           }
         }, {
           "name" : "completedBy",
@@ -4810,6 +4834,111 @@
         } ]
       }
     },
+    "/v2/applications" : {
+      "get" : {
+        "tags" : [ "application-controller-v-2" ],
+        "summary" : "findAllApplicationsV2",
+        "operationId" : "findAllApplicationsV2",
+        "parameters" : [ {
+          "name" : "maxItems",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "skipCount",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "id",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "version",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/hal+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseContentCloudApplication"
+                }
+              },
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseContentCloudApplication"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          }
+        },
+        "security" : [ {
+          "oauth" : [ ]
+        } ]
+      }
+    },
     "/admin/v1/tasks/{td}/variables" : {
       "get" : {
         "tags" : [ "task-variable-admin-controller" ],
@@ -5182,6 +5311,12 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "serviceTaskType",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "startedFrom",
@@ -6135,6 +6270,12 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "serviceTaskType",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "startedFrom",
@@ -7317,6 +7458,111 @@
           "oauth" : [ ]
         } ]
       }
+    },
+    "/admin/v2/applications" : {
+      "get" : {
+        "tags" : [ "application-admin-controller-v-2" ],
+        "summary" : "findAllApplicationAdmin",
+        "operationId" : "findAllApplicationAdmin",
+        "parameters" : [ {
+          "name" : "maxItems",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "skipCount",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "id",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "version",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "400" : {
+            "description" : "Bad Request",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Not Found",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntryResponseContentActivitiErrorMessage"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/hal+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseContentCloudApplication"
+                }
+              },
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListResponseContentCloudApplication"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Unauthorized"
+          }
+        },
+        "security" : [ {
+          "oauth" : [ ]
+        } ]
+      }
     }
   },
   "components" : {
@@ -7537,7 +7783,7 @@
         "type" : "object",
         "properties" : {
           "processDefinitionKey" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"
@@ -7745,6 +7991,9 @@
           },
           "taskDefinitionKey" : {
             "type" : "string"
+          },
+          "allowSelfService" : {
+            "type" : "boolean"
           },
           "completedBy" : {
             "type" : "string"
@@ -8279,6 +8528,9 @@
           "taskDefinitionKey" : {
             "type" : "string"
           },
+          "allowSelfService" : {
+            "type" : "boolean"
+          },
           "completedBy" : {
             "type" : "string"
           },
@@ -8799,6 +9051,9 @@
           "taskDefinitionKey" : {
             "type" : "string"
           },
+          "allowSelfService" : {
+            "type" : "boolean"
+          },
           "completedBy" : {
             "type" : "string"
           },
@@ -9228,6 +9483,9 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "serviceTaskType" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string"
           },
@@ -9394,6 +9652,9 @@
             "type" : "string"
           },
           "connectorType" : {
+            "type" : "string"
+          },
+          "serviceTaskType" : {
             "type" : "string"
           },
           "outBoundVariables" : {
@@ -9866,7 +10127,7 @@
         "type" : "object",
         "properties" : {
           "processDefinitionKey" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "name" : {
             "type" : "string"

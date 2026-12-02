@@ -24,6 +24,7 @@ create table bpmn_activity
     started_date               timestamp,
     status                     varchar(255),
     integration_context_counter INTEGER DEFAULT 0,
+    service_task_type          varchar(255),
 
     primary key (id)
 );
@@ -166,6 +167,8 @@ create table task
     process_definition_name    varchar(255),
     completed_by               varchar(255),
     root_process_instance_id   varchar(255),
+    allow_self_service         boolean default false not null,
+    allow_self_service_declared boolean,
     primary key (id)
 );
 create table task_candidate_group
@@ -272,6 +275,7 @@ create table process_candidate_starter_user
 
 create index bpmn_activity_status_idx on bpmn_activity (status);
 create index bpmn_activity_processInstance_idx on bpmn_activity (process_instance_id);
+create index bpmn_activity_activitytype_starteddate_idx on bpmn_activity (activity_type, started_date desc nulls last);
 alter table bpmn_activity
     add constraint bpmn_activity_processInstance_elementId_idx unique (process_instance_id, element_id, execution_id);
 create index bpmn_sequence_flow_processInstance_idx on bpmn_sequence_flow (process_instance_id);
@@ -284,6 +288,7 @@ create index pi_status_idx on process_instance (status);
 create index pi_businessKey_idx on process_instance (business_key);
 create index pi_name_idx on process_instance (name);
 create index pi_parentId_idx on process_instance (parent_id);
+create index pi_root_unlinked_startdate_idx on process_instance (start_date desc nulls last);
 create index pi_processDefinitionId_idx on process_instance (process_definition_id);
 create index pi_processDefinitionKey_idx on process_instance (process_definition_key);
 create index proc_var_processInstanceId_idx on process_variable (process_instance_id);
@@ -303,8 +308,8 @@ create index pi_processDefinitionName_idx on process_instance (process_definitio
 create index task_processDefinitionName_idx on task (process_definition_name);
 create index pcsg_groupId_idx on process_candidate_starter_group (group_id);
 create index pcsg_processDefinition_idx on process_candidate_starter_group (process_definition_id);
-create index pcsu_userId_idx on process_candidate_starter_user (user_id);
 create index pcsu_processDefinition_idx on process_candidate_starter_user (process_definition_id);
+create index pcsu_userId_idx on process_candidate_starter_user (user_id);
 create index integration_context_processInstance_idx on integration_context (process_instance_id);
 alter table integration_context
   add constraint fk_integration_context_bpmn_activity
@@ -322,6 +327,7 @@ alter table task_process_variable
 create index idx_task_assignee on task(assignee);
 create index idx_task_owner on task(owner);
 create index idx_process_instance_initiator on process_instance(initiator);
+create index idx_process_instance_initiator_status on process_instance(initiator, status);
 create INDEX idx_task_id_name_status on task(id, name, status);
 create INDEX idx_task_process_var_taskId_processVarId on task_process_variable (task_id, process_variable_id);
 create INDEX idx_task_createdDate on task (created_date);

@@ -16,7 +16,9 @@
 package org.activiti.services.connectors;
 
 import static org.activiti.cloud.common.messaging.config.FunctionRouterConfiguration.FUNCTION_DESTINATION;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.activiti.cloud.common.messaging.config.IntegrationRequestExpirationSelector.REQUEST_DATE;
+import static org.activiti.cloud.common.messaging.config.IntegrationRequestExpirationSelector.TTL_SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -24,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Date;
 import org.activiti.api.process.model.IntegrationContext;
 import org.activiti.bpmn.model.ServiceTask;
 import org.activiti.cloud.api.process.model.IntegrationRequest;
@@ -43,6 +46,8 @@ import org.activiti.runtime.api.connector.IntegrationContextBuilder;
 import org.activiti.runtime.api.impl.ExtensionsVariablesMappingProvider;
 import org.activiti.services.connectors.message.IntegrationContextMessageBuilderFactory;
 import org.activiti.services.test.DelegateExecutionBuilder;
+import org.activiti.spring.process.ProcessExtensionService;
+import org.activiti.spring.process.model.Extension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,6 +75,7 @@ public class IntegrationRequestSenderTest {
     private static final String BUSINESS_KEY = "my-business-key";
     private static final String INTEGRATION_CONTEXT_ID = "intContextId";
     private static final String APP_NAME = "appName";
+    private static final int TTL_SECONDS_VALUE = 10800;
 
     private IntegrationRequestSender integrationRequestSender;
 
@@ -104,6 +110,9 @@ public class IntegrationRequestSenderTest {
     private ExpressionManager expressionManager;
 
     @Mock
+    private ProcessExtensionService processExtensionService;
+
+    @Mock
     private FunctionBindingConfiguration.BindingResolver bindingResolver;
 
     private DelegateExecution delegateExecution;
@@ -129,9 +138,12 @@ public class IntegrationRequestSenderTest {
         IntegrationContextEntity contextEntity = mock(IntegrationContextEntity.class);
         given(contextEntity.getId()).willReturn(INTEGRATION_CONTEXT_ID);
 
+        given(processExtensionService.getExtensionsForId(PROC_DEF_ID)).willReturn(new Extension());
+
         IntegrationContext integrationContext = new IntegrationContextBuilder(
             inboundVariablesProvider,
-            expressionManager
+            expressionManager,
+            processExtensionService
         ).from(contextEntity, delegateExecution);
 
         integrationRequest = new IntegrationRequestImpl(integrationContext);
@@ -192,6 +204,31 @@ public class IntegrationRequestSenderTest {
             CONNECTOR_TYPE
         );
         assertThat(integrationRequestMessage.getHeaders().get(FUNCTION_DESTINATION)).isEqualTo(CONNECTOR_TYPE);
+        assertThat(integrationRequestMessage.getHeaders()).doesNotContainKeys(REQUEST_DATE, TTL_SECONDS);
+
+        TransactionSynchronizationManager.clear();
+    }
+
+    @Test
+    public void shouldSendExpirationHeaders() {
+        // given
+        Date requestDate = new Date(1_791_000_000_000L);
+        integrationRequest.setRequestDate(requestDate);
+        integrationRequest.setTtlSeconds(TTL_SECONDS_VALUE);
+        TransactionSynchronizationManager.initSynchronization();
+
+        //when
+        integrationRequestSender.sendIntegrationRequest(integrationRequest);
+
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+        //then
+        verify(streamBridge).send(eq(CONNECTOR_TYPE), integrationRequestMessageCaptor.capture());
+        Message<IntegrationRequest> integrationRequestMessage = integrationRequestMessageCaptor.getValue();
+
+        assertThat(integrationRequestMessage.getHeaders())
+            .containsEntry(REQUEST_DATE, requestDate.getTime())
+            .containsEntry(TTL_SECONDS, TTL_SECONDS_VALUE);
 
         TransactionSynchronizationManager.clear();
     }

@@ -78,17 +78,15 @@ public class ActivitiMessagingDestinationsBeanPostProcessor implements BeanPostP
                     bindingServiceProperties.setBindings(entry.getValue());
                 });
 
-            bindingServiceProperties
-                .getBindings()
-                .forEach((bindingName, bindingProperties) -> {
-                    String source = Optional.ofNullable(bindingProperties.getDestination()).orElse(bindingName);
+            bindingServiceProperties.getBindings().forEach((bindingName, bindingProperties) -> {
+                String source = Optional.ofNullable(bindingProperties.getDestination()).orElse(bindingName);
 
-                    String destination = destinationTransformer.apply(source);
+                String destination = destinationTransformer.apply(source);
 
-                    bindingProperties.setDestination(destination);
+                bindingProperties.setDestination(destination);
 
-                    log.warn("Configured destination '{}' for binding '{}'", destination, bindingName);
-                });
+                log.warn("Configured destination '{}' for binding '{}'", destination, bindingName);
+            });
 
             if (functionRouter.isEnabled()) {
                 functionRouter
@@ -97,6 +95,7 @@ public class ActivitiMessagingDestinationsBeanPostProcessor implements BeanPostP
                     .filter(bindingServiceProperties.getBindings()::containsKey)
                     .forEach(bindingName -> {
                         var value = bindingServiceProperties.getBindings().remove(bindingName);
+                        functionRouter.bindings().put(bindingName, value);
 
                         Optional.ofNullable(value.getGroup())
                             .filter(StringUtils::hasText)
@@ -194,6 +193,7 @@ public class ActivitiMessagingDestinationsBeanPostProcessor implements BeanPostP
                     bindingProperties.setGroup(new Base64UrlNamingStrategy(groupPrefix).generateName());
                     bindingProperties.setConsumer(functionRouter.getAnonymous().getConsumer());
                     bindingProperties.setErrorHandlerDefinition(functionRouter.getErrorHandlerDefinition());
+                    bindingProperties.getConsumer().setMaxAttempts(functionRouter.getMaxRetries());
 
                     bindingServiceProperties.getBindings().put(FUNCTION_ROUTER_ANONYMOUS_INPUT, bindingProperties);
 
@@ -214,6 +214,7 @@ public class ActivitiMessagingDestinationsBeanPostProcessor implements BeanPostP
                     bindingProperties.setGroup(group);
                     bindingProperties.setConsumer(functionRouter.getConsumer());
                     bindingProperties.setErrorHandlerDefinition(functionRouter.getErrorHandlerDefinition());
+                    bindingProperties.getConsumer().setMaxAttempts(functionRouter.getMaxRetries());
 
                     bindingServiceProperties.getBindings().put(FUNCTION_ROUTER_INPUT, bindingProperties);
 

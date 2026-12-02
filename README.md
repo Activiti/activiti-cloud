@@ -11,6 +11,8 @@
 
 Activiti Cloud libraries and Spring Boot starters.
 
+Activiti releases and snapshots are downloaded from public Cloudsmith repositories without credentials. Maven Central remains the source for third-party dependencies and plugins.
+
 ## CI/CD
 
 Running on GH Actions.
@@ -25,12 +27,27 @@ Requires the following secrets to be set:
 | BOT_GITHUB_USERNAME          | Username to issue propagation PRs  |
 | DOCKERHUB_USERNAME           | Docker Hub repository username     |
 | DOCKERHUB_PASSWORD           | Docker Hub repository password     |
-| NEXUS_USERNAME               | Maven repository username (CI)     |
-| NEXUS_PASSWORD               | Maven repository password (CI)     |
-| RANCHER2_URL                 | Rancher URL for tests              |
-| RANCHER2_ACCESS_KEY          | Rancher access key for tests       |
-| RANCHER2_SECRET_KEY          | Rancher secret key for tests       |
 | SLACK_NOTIFICATION_BOT_TOKEN | Token to notify slack on failure   |
+
+CI publishes Maven artifacts to Cloudsmith only: preview snapshots go to `activiti-snapshots`, and develop alpha releases go to `activiti-releases`.
+
+### Maven repositories
+
+- Local builds need no credentials and no `settings.xml`. The POM resolves from Maven Central and the public Cloudsmith `activiti-releases` and `activiti-snapshots` repositories.
+- CI runs Maven with [settings.xml](settings.xml). Its mirror (`mirrorOf *`) sends all requests to the Cloudsmith `cic-ext-pull-through` cache, so all dependencies go through the Cloudsmith supply-chain policies.
+- The `cloudsmith-auth` action uses GitHub OIDC as `activiti-activiti-cloud` to provide temporary `CLOUDSMITH_USERNAME` and `CLOUDSMITH_API_KEY` credentials. No Cloudsmith secret is necessary. Set the GitHub Actions variable `CLOUDSMITH_NAMESPACE` to `hyland`. Jobs that run Maven need the `id-token: write` permission.
+- If a Cloudsmith policy quarantines a dependency, the CI build fails but a local build can pass. Ask the Cloudsmith administrators to review the package.
+
+## Preview Propagation
+
+This repository includes an automated **Preview Propagation** mechanism for testing cross-module integration with downstream repositories like hxp-common-libraries. When working on features that span multiple modules:
+
+1. Add labels `preview` + `preview-propagation` to your PR
+2. The system automatically builds a preview version and creates a test PR in hxp-common-libraries
+3. Test the integration in the downstream PR
+4. When your source PR closes/merges, the test PR automatically closes
+
+This eliminates manual version bumping and cleanup while ensuring integration changes are validated before merge.
 
 ## Formatting
 

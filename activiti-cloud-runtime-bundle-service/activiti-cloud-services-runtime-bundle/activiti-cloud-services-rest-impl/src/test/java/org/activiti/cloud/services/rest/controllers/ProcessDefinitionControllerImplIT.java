@@ -100,20 +100,18 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(ProcessDefinitionControllerImpl.class)
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
-@Import(
-    {
-        RuntimeBundleProperties.class,
-        CloudEventsAutoConfiguration.class,
-        ProcessEngineChannelsConfiguration.class,
-        ActivitiCoreCommonUtilAutoConfiguration.class,
-        ProcessExtensionsAutoConfiguration.class,
-        ServicesRestWebMvcAutoConfiguration.class,
-        ServicesCoreAutoConfiguration.class,
-        AlfrescoWebAutoConfiguration.class,
-        StreamConfig.class,
-        CacheAutoConfiguration.class,
-    }
-)
+@Import({
+    RuntimeBundleProperties.class,
+    CloudEventsAutoConfiguration.class,
+    ProcessEngineChannelsConfiguration.class,
+    ActivitiCoreCommonUtilAutoConfiguration.class,
+    ProcessExtensionsAutoConfiguration.class,
+    ServicesRestWebMvcAutoConfiguration.class,
+    ServicesCoreAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+    StreamConfig.class,
+    CacheAutoConfiguration.class,
+})
 @EnableAutoConfiguration(exclude = { SecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class })
 class ProcessDefinitionControllerImplIT {
 
@@ -438,8 +436,7 @@ class ProcessDefinitionControllerImplIT {
     }
 
     @Test
-    void should_getEmptyMapForProcessModelStaticValuesMappingForStartEvent_when_startEventHasNoFormAndMappings()
-        throws Exception {
+    void should_getEmptyMapForProcessModelStaticValuesMappingForStartEvent_when_startEventHasNoFormAndMappings() throws Exception {
         String procId = "procId";
         String my_process = "my process";
         String this_is_my_process = "this is my process";
@@ -500,8 +497,7 @@ class ProcessDefinitionControllerImplIT {
     }
 
     @Test
-    void should_getEmptyMapForProcessModelStaticValuesMappingForStartEvent_when_hasNoMappingForStartEvent()
-        throws Exception {
+    void should_getEmptyMapForProcessModelStaticValuesMappingForStartEvent_when_hasNoMappingForStartEvent() throws Exception {
         String procId = "procId";
         String my_process = "my process";
         String this_is_my_process = "this is my process";
@@ -767,8 +763,7 @@ class ProcessDefinitionControllerImplIT {
     }
 
     @Test
-    void should_getEmptyMapForProcessModelConstantsForStartEvent_when_startEventHasNoFormAndNoConstants()
-        throws Exception {
+    void should_getEmptyMapForProcessModelConstantsForStartEvent_when_startEventHasNoFormAndNoConstants() throws Exception {
         String procId = "procId";
         String my_process = "my process";
         String this_is_my_process = "this is my process";
@@ -818,8 +813,7 @@ class ProcessDefinitionControllerImplIT {
     }
 
     @Test
-    void should_getEmptyMapForProcessModelConstantsMappingForStartEvent_when_hasFormAndNoConstantsForStartEvent()
-        throws Exception {
+    void should_getEmptyMapForProcessModelConstantsMappingForStartEvent_when_hasFormAndNoConstantsForStartEvent() throws Exception {
         String procId = "procId";
         String my_process = "my process";
         String this_is_my_process = "this is my process";

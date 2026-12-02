@@ -80,6 +80,7 @@ import org.springframework.hateoas.PagedModel;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -136,6 +137,9 @@ class QueryTasksIT {
 
     @Autowired
     private ProcessVariablesMigrationHelper processVariablesMigrationHelper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private EventsAggregator eventsAggregator;
 
@@ -429,6 +433,69 @@ class QueryTasksIT {
                 processInstance.getRootProcessInstanceId()
             );
         });
+    }
+
+    @Test
+    void shouldReturnAllowSelfServiceAtTopLevelForBothJsonViews() {
+        //given
+        TaskImpl allowSelfServiceTask = (TaskImpl) taskEventContainedBuilder.aCreatedTask(
+            "Allow self service task",
+            runningProcessInstance
+        );
+        allowSelfServiceTask.setAllowSelfService(true);
+
+        Task defaultTask = taskEventContainedBuilder.aCreatedTask("Default task", runningProcessInstance);
+
+        eventsAggregator.sendAll();
+
+        await().untilAsserted(() -> {
+            ResponseEntity<QueryCloudTask> allowResponse = executeRequestGetTasksById(allowSelfServiceTask.getId());
+            assertThat(allowResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(allowResponse.getBody()).isNotNull();
+            assertThat(allowResponse.getBody().isAllowSelfService()).isTrue();
+
+            ResponseEntity<QueryCloudTask> defaultResponse = executeRequestGetTasksById(defaultTask.getId());
+            assertThat(defaultResponse.getBody()).isNotNull();
+            assertThat(defaultResponse.getBody().isAllowSelfService()).isNull();
+        });
+
+        assertThat(selectLegacyAllowSelfService(allowSelfServiceTask.getId())).isTrue();
+        assertThat(selectLegacyAllowSelfService(defaultTask.getId())).isFalse();
+
+        await().untilAsserted(() -> {
+            ResponseEntity<PagedModel<QueryCloudTask>> responseEntity = executeRequestGetTasksWithProcessVariables(
+                "someProcessDefinitionKey/someVariableName"
+            );
+            assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(responseEntity.getBody()).isNotNull();
+            assertThat(responseEntity.getBody().getContent())
+                .filteredOn(task -> task.getId().equals(allowSelfServiceTask.getId()))
+                .extracting(QueryCloudTask::isAllowSelfService)
+                .containsExactly(true);
+        });
+    }
+
+    @Test
+    void shouldReturnAllowSelfServiceWrittenOnlyToLegacyColumnByPreviousRuntimeVersion() {
+        //given
+        Task task = taskEventContainedBuilder.aCreatedTask("Task written by previous version", runningProcessInstance);
+        eventsAggregator.sendAll();
+        await().untilAsserted(() -> assertThat(taskRepository.findById(task.getId())).isPresent());
+
+        //when
+        jdbcTemplate.update(
+            "UPDATE task SET allow_self_service = true, allow_self_service_declared = null WHERE id = ?",
+            task.getId()
+        );
+
+        //then
+        ResponseEntity<QueryCloudTask> response = executeRequestGetTasksById(task.getId());
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().isAllowSelfService()).isTrue();
+    }
+
+    private Boolean selectLegacyAllowSelfService(String taskId) {
+        return jdbcTemplate.queryForObject("SELECT allow_self_service FROM task WHERE id = ?", Boolean.class, taskId);
     }
 
     private ResponseEntity<QueryCloudTask> ensureRetrievesTaskByIdSuccessfully(
@@ -1205,7 +1272,7 @@ class QueryTasksIT {
         );
 
         complete2 = new Date(now.getTime() - 86400000);
-        start2 = new Date(now.getTime() - (2 * 86400000));
+        start2 = new Date(now.getTime() - 2 * 86400000);
         taskEventContainedBuilder.aCompletedTaskWithCreationDateAndCompletionDate(
             "Completed task 2",
             runningProcessInstance,
@@ -1213,8 +1280,8 @@ class QueryTasksIT {
             complete2
         );
 
-        complete3 = new Date(now.getTime() - (3 * 86400000));
-        start3 = new Date(now.getTime() - (4 * 86400000));
+        complete3 = new Date(now.getTime() - 3 * 86400000);
+        start3 = new Date(now.getTime() - 4 * 86400000);
         taskEventContainedBuilder.aCompletedTaskWithCreationDateAndCompletionDate(
             "Completed task 3",
             runningProcessInstance,
@@ -2409,7 +2476,7 @@ class QueryTasksIT {
             //then
             assertThat(retrievedTasks)
                 .extracting(Task::getName, queryCloudTask ->
-                    CollectionUtils.isEmpty((queryCloudTask.getProcessVariables()))
+                    CollectionUtils.isEmpty(queryCloudTask.getProcessVariables())
                 )
                 .containsExactly(
                     tuple("Created task", true),
@@ -2604,7 +2671,7 @@ class QueryTasksIT {
             //then
             assertThat(retrievedTasks)
                 .extracting(Task::getName, queryCloudTask ->
-                    CollectionUtils.isEmpty((queryCloudTask.getProcessVariables()))
+                    CollectionUtils.isEmpty(queryCloudTask.getProcessVariables())
                 )
                 .containsOnly(tuple("Created task", true), tuple("Completed task", true));
         });

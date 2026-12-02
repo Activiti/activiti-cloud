@@ -40,6 +40,7 @@ install: release
 			--values $(MESSAGING_PARTITIONED)-values.yaml \
 			--values $(MESSAGING_DESTINATIONS)-values.yaml \
 			$(if $(LOCAL_VALUES_FILE),--values $(LOCAL_VALUES_FILE)) \
+			$(foreach f,$(EXTRA_VALUES_FILES),--values $(f)) \
 			--namespace ${PREVIEW_NAME} \
 			--create-namespace \
 			--atomic \
@@ -141,7 +142,7 @@ version:
 	mvn ${MAVEN_CLI_OPTS} versions:set -DprocessAllModules=true -DgenerateBackupPoms=false -DnewVersion=$(RELEASE_VERSION)
 
 deploy:
-	mvn ${MAVEN_CLI_OPTS} deploy -DskipTests
+	mvn ${MAVEN_CLI_OPTS} deploy -DskipTests -DskipITs -P '!attach-sources'
 
 tag:
 	git add -u

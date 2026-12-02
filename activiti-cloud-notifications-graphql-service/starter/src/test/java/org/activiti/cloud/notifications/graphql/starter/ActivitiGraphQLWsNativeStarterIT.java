@@ -15,16 +15,26 @@
  */
 package org.activiti.cloud.notifications.graphql.starter;
 
+import static java.net.http.HttpClient.newHttpClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.introproventures.graphql.jpa.query.web.GraphQLController.GraphQLQueryRequest;
+import io.netty.handler.codec.http.HttpResponseStatus;
+import io.netty.handler.codec.http.websocketx.WebSocketClientHandshakeException;
+import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import org.activiti.api.process.model.payloads.TimerPayload;
 import org.activiti.api.runtime.model.impl.BPMNMessageImpl;
@@ -61,6 +71,9 @@ import org.activiti.cloud.notifications.graphql.GrapqhQLApplication;
 import org.activiti.cloud.notifications.graphql.config.EngineEvents;
 import org.activiti.cloud.notifications.graphql.config.EngineEventsConfiguration;
 import org.activiti.cloud.services.notifications.graphql.web.api.GraphQLQueryResult;
+import org.activiti.cloud.services.notifications.graphql.ws.handler.DecoratingGraphQlWebSocketHandler;
+import org.activiti.cloud.services.notifications.graphql.ws.liveness.GraphQlWebSocketLivenessProperties;
+import org.activiti.cloud.services.notifications.graphql.ws.liveness.LivenessGraphQlWebSocketHandler;
 import org.activiti.cloud.services.query.model.ProcessDefinitionEntity;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.services.test.identity.IdentityTokenProducer;
@@ -70,7 +83,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
@@ -80,6 +96,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.graphql.server.support.GraphQlWebSocketMessage;
+import org.springframework.graphql.server.support.GraphQlWebSocketMessageType;
+import org.springframework.graphql.server.webmvc.GraphQlWebSocketHandler;
 import org.springframework.graphql.test.tester.WebSocketGraphQlTester;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -90,6 +108,11 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.reactive.socket.client.ReactorNettyWebSocketClient;
+import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
+import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
+import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.ReplayProcessor;
@@ -101,7 +124,23 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @AutoConfigureTestRestTemplate
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, classes = { GrapqhQLApplication.class })
+@SpringBootTest(
+    webEnvironment = WebEnvironment.RANDOM_PORT,
+    classes = { GrapqhQLApplication.class },
+    properties = {
+        "spring.graphql.websocket.keep-alive=PT1S",
+        "spring.activiti.cloud.services.notifications.graphql.ws.liveness.timeout=PT3S",
+        "spring.activiti.cloud.services.notifications.graphql.ws.liveness.check-interval=PT0.2S",
+        "spring.graphql.cors.allowed-origins=" +
+            ActivitiGraphQLWsNativeStarterIT.ALLOWED_ORIGINS +
+            "," +
+            ActivitiGraphQLWsNativeStarterIT.GRAPHQL_ONLY_ORIGIN,
+        "cors.allowedOrigins=" +
+            ActivitiGraphQLWsNativeStarterIT.ALLOWED_ORIGINS +
+            "," +
+            ActivitiGraphQLWsNativeStarterIT.SECURITY_ONLY_ORIGIN,
+    }
+)
 @ContextConfiguration(
     classes = { EngineEventsConfiguration.class },
     initializers = { KeycloakContainerApplicationInitializer.class }
@@ -110,6 +149,13 @@ import tools.jackson.databind.ObjectMapper;
 class ActivitiGraphQLWsNativeStarterIT {
 
     static final String WS_GRAPHQL_URI = "/v2/ws/graphql";
+    static final String FIRST_ALLOWED_ORIGIN = "https://app1.example.com";
+    static final String SECOND_ALLOWED_ORIGIN = "https://app2.example.com";
+    static final String THIRD_ALLOWED_ORIGIN = "https://app3.example.com";
+    static final String ALLOWED_ORIGINS =
+        FIRST_ALLOWED_ORIGIN + "," + SECOND_ALLOWED_ORIGIN + "," + THIRD_ALLOWED_ORIGIN;
+    static final String GRAPHQL_ONLY_ORIGIN = "https://graphql-only.example.com";
+    static final String SECURITY_ONLY_ORIGIN = "https://security-only.example.com";
     private static final String GRAPHQL_WS = "graphql-transport-ws";
     private static final String HRUSER = "hruser";
     private static final String AUTHORIZATION = "Authorization";
@@ -138,6 +184,16 @@ class ActivitiGraphQLWsNativeStarterIT {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private GraphQlWebSocketHandler graphQlWebSocketHandler;
+
+    @Autowired
+    @Qualifier("graphQlWebSocketMapping")
+    private WebSocketHandlerMapping graphQlWebSocketMapping;
+
+    @Autowired
+    private GraphQlWebSocketLivenessProperties graphQlWebSocketLivenessProperties;
 
     @MockitoBean
     private BuildProperties buildProperties;
@@ -240,6 +296,258 @@ class ActivitiGraphQLWsNativeStarterIT {
         StepVerifier.create(output).expectComplete().verify(); //TODO add timeout
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings = {
+            "https://evil.example.com",
+            "http://app1.example.com",
+            "https://app1.example.com:8443",
+            GRAPHQL_ONLY_ORIGIN,
+            SECURITY_ONLY_ORIGIN,
+        }
+    )
+    void should_rejectHandshake_when_originIsNotAllowed(String origin) {
+        Mono<String> firstMessage = connectWithOrigin(origin);
+
+        StepVerifier.create(firstMessage)
+            .expectErrorSatisfies(error ->
+                assertThat(error)
+                    .isInstanceOf(WebSocketClientHandshakeException.class)
+                    .extracting(exception -> ((WebSocketClientHandshakeException) exception).response().status())
+                    .isEqualTo(HttpResponseStatus.FORBIDDEN)
+            )
+            .verify(TIMEOUT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { FIRST_ALLOWED_ORIGIN, SECOND_ALLOWED_ORIGIN, THIRD_ALLOWED_ORIGIN })
+    void should_acceptHandshake_when_originIsAllowed(String origin) {
+        String ackMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionAck(null));
+
+        StepVerifier.create(connectWithOrigin(origin)).expectNext(ackMessage).expectComplete().verify(TIMEOUT);
+    }
+
+    @Test
+    void should_acceptHandshake_when_originHeaderIsMissing() throws Exception {
+        String ackMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionAck(null));
+        CompletableFuture<String> firstMessage = new CompletableFuture<>();
+
+        WebSocket webSocket = newHttpClient()
+            .newWebSocketBuilder()
+            .subprotocols(GRAPHQL_WS)
+            .buildAsync(
+                getUrl(WS_GRAPHQL_URI),
+                new WebSocket.Listener() {
+                    @Override
+                    public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
+                        firstMessage.complete(data.toString());
+                        return null;
+                    }
+
+                    @Override
+                    public void onError(WebSocket socket, Throwable error) {
+                        firstMessage.completeExceptionally(error);
+                    }
+                }
+            )
+            .get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        webSocket.sendText(connectionInitMessage(TESTADMIN), true);
+
+        assertThat(firstMessage).succeedsWithin(TIMEOUT).isEqualTo(ackMessage);
+    }
+
+    @Test
+    void should_acceptHandshake_when_originIsSameAsServer() {
+        String ackMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionAck(null));
+
+        StepVerifier.create(connectWithOrigin("http://localhost:" + port))
+            .expectNext(ackMessage)
+            .expectComplete()
+            .verify(TIMEOUT);
+    }
+
+    @Test
+    void should_notIssueSessionCookie_when_httpRequestIsAuthenticated() {
+        GraphQLQueryRequest query = new GraphQLQueryRequest("{ Tasks { select { id } } }");
+
+        ResponseEntity<GraphQLQueryResult> entity = rest.postForEntity(
+            GRAPHQL_URL,
+            new HttpEntity<>(query, authHeaders),
+            GraphQLQueryResult.class
+        );
+
+        assertThat(entity.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(entity.getHeaders().containsHeader(HttpHeaders.SET_COOKIE)).isFalse();
+    }
+
+    @Test
+    void should_closeSessionAsUnauthorized_when_credentialsAreOnlyInHandshake() {
+        identityTokenProducer.withTestUser(TESTADMIN);
+        String accessToken = identityTokenProducer.authorizationHeaders().getFirst(AUTHORIZATION);
+        String initMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionInit(null));
+
+        Mono<WebSocketCloseStatus> closeStatus = HttpClient.create()
+            .baseUrl("ws://localhost:" + port)
+            .headers(headers -> headers.set(HttpHeaders.AUTHORIZATION, accessToken))
+            .websocket(graphqlWsClientSpec)
+            .uri(WS_GRAPHQL_URI)
+            .handle((i, o) ->
+                Flux.merge(
+                    o.sendString(Mono.just(initMessage)).then().then(Mono.<WebSocketCloseStatus>never()),
+                    i.receive().then(Mono.<WebSocketCloseStatus>never()),
+                    i.receiveCloseStatus()
+                )
+            )
+            .next();
+
+        StepVerifier.create(closeStatus)
+            .assertNext(status -> assertThat(status.code()).isEqualTo(4401))
+            .expectComplete()
+            .verify(TIMEOUT);
+    }
+
+    @Test
+    void should_routeWebSocketEndpointThroughLivenessCheck_when_applicationStarts() {
+        WebSocketHttpRequestHandler endpoint = (WebSocketHttpRequestHandler) graphQlWebSocketMapping
+            .getUrlMap()
+            .get(WS_GRAPHQL_URI);
+
+        WebSocketHandler innermost = endpoint.getWebSocketHandler();
+        List<WebSocketHandler> chain = new ArrayList<>();
+        while (innermost instanceof WebSocketHandlerDecorator decorator) {
+            chain.add(decorator);
+            innermost = decorator.getDelegate();
+        }
+
+        assertThat(chain).hasAtLeastOneElementOfType(LivenessGraphQlWebSocketHandler.class);
+        assertThat(innermost).isSameAs(graphQlWebSocketHandler).isInstanceOf(DecoratingGraphQlWebSocketHandler.class);
+    }
+
+    @Test
+    void should_keepSessionOpen_when_subscriptionStreamsEventsContinuously() {
+        String initMessage = connectionInitMessage(TESTADMIN);
+        String subscribeMessage = objectMapper.writeValueAsString(
+            Map.of(
+                "id",
+                "1",
+                "type",
+                "subscribe",
+                "payload",
+                Map.of(
+                    "query",
+                    "subscription { engineEvents(appName: [\"default-app\"], eventType: PROCESS_DEPLOYED) " +
+                        "{ processDefinitionKey eventType } }"
+                )
+            )
+        );
+        String pongMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.pong(null));
+        Duration livenessTimeout = graphQlWebSocketLivenessProperties.getTimeout();
+        AtomicInteger eventsReceived = new AtomicInteger();
+        AtomicInteger pingsAnswered = new AtomicInteger();
+
+        Mono<WebSocketCloseStatus> closeStatus = HttpClient.create()
+            .baseUrl("ws://localhost:" + port)
+            .websocket(graphqlWsClientSpec)
+            .uri(WS_GRAPHQL_URI)
+            .handle((i, o) ->
+                Flux.merge(
+                    o
+                        .sendString(
+                            Flux.concat(
+                                Mono.just(initMessage),
+                                Mono.just(subscribeMessage),
+                                i
+                                    .receive()
+                                    .asString()
+                                    .doOnNext(message -> {
+                                        if (hasType(message, GraphQlWebSocketMessageType.NEXT)) {
+                                            eventsReceived.incrementAndGet();
+                                        }
+                                    })
+                                    .filter(message -> hasType(message, GraphQlWebSocketMessageType.PING))
+                                    .doOnNext(ping -> pingsAnswered.incrementAndGet())
+                                    .map(ping -> pongMessage)
+                            )
+                        )
+                        .then()
+                        .then(Mono.<WebSocketCloseStatus>never()),
+                    i
+                        .receiveCloseStatus()
+                        .switchIfEmpty(
+                            Mono.<WebSocketCloseStatus>error(
+                                new IllegalStateException("Connection terminated without close frame")
+                            )
+                        )
+                )
+            )
+            .next();
+        Disposable eventPublisher = Flux.interval(Duration.ofMillis(100), Duration.ofMillis(250)).subscribe(tick ->
+            sendEvents(processDeployedEvent()).run()
+        );
+
+        try {
+            StepVerifier.create(closeStatus)
+                .expectSubscription()
+                .expectNoEvent(livenessTimeout.plusSeconds(2))
+                .thenCancel()
+                .verify(livenessTimeout.plus(TIMEOUT));
+        } finally {
+            eventPublisher.dispose();
+        }
+
+        assertThat(eventsReceived.get()).isGreaterThanOrEqualTo((int) livenessTimeout.toSeconds() * 2);
+        assertThat(pingsAnswered.get()).isGreaterThanOrEqualTo(2);
+    }
+
+    private boolean hasType(String message, GraphQlWebSocketMessageType type) {
+        return objectMapper.readValue(message, GraphQlWebSocketMessage.class).resolvedType() == type;
+    }
+
+    private Runnable sendEvents(CloudRuntimeEvent... events) {
+        return () ->
+            producerChannel
+                .output()
+                .send(
+                    MessageBuilder.withPayload(Arrays.array(events)).setHeader("routingKey", "eventProducer").build()
+                );
+    }
+
+    private static CloudProcessDeployedEventImpl processDeployedEvent() {
+        CloudProcessDeployedEventImpl event = new CloudProcessDeployedEventImpl(
+            "id",
+            new Date().getTime(),
+            new ProcessDefinitionEntity()
+        );
+        event.setAppName("default-app");
+        event.setServiceName("rb-my-app");
+        event.setServiceFullName("serviceFullName");
+        event.setServiceType("runtime-bundle");
+        event.setServiceVersion("");
+        event.setProcessDefinitionId("processDefinitionId");
+        event.setProcessDefinitionKey("processDefinitionKey");
+        event.setProcessDefinitionVersion(1);
+        event.setBusinessKey("businessKey");
+        return event;
+    }
+
+    private String connectionInitMessage(String user) {
+        identityTokenProducer.withTestUser(user);
+        String accessToken = identityTokenProducer.authorizationHeaders().getFirst(AUTHORIZATION);
+        Map<String, Object> payload = new StringObjectMapBuilder().put("Authorization", accessToken).get();
+        return objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionInit(payload));
+    }
+
+    private Mono<String> connectWithOrigin(String origin) {
+        String initMessage = connectionInitMessage(TESTADMIN);
+        return HttpClient.create()
+            .baseUrl("ws://localhost:" + port)
+            .headers(headers -> headers.set(HttpHeaders.ORIGIN, origin))
+            .websocket(graphqlWsClientSpec)
+            .uri(WS_GRAPHQL_URI)
+            .handle((i, o) -> o.sendString(Mono.just(initMessage)).then().thenMany(i.receive().asString()))
+            .next();
+    }
+
     private void closeWebSocketAnCompleteDataProcessor(
         ReplayProcessor<String> data,
         WebsocketOutbound webSocketOutbound
@@ -276,12 +584,12 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventTypes: [EngineEventType!]) {
-                  engineEvents(appName: [$appName], eventType: $eventTypes) {
-                    processInstanceId
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!, $eventTypes: [EngineEventType!]) {
+              engineEvents(appName: [$appName], eventType: $eventTypes) {
+                processInstanceId
+                eventType
+              }
+            }""";
 
             CloudProcessCreatedEvent event1 = new CloudProcessCreatedEventImpl() {
                 {
@@ -334,28 +642,17 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .verify(TIMEOUT);
         }
 
-        private Runnable sendEvents(CloudRuntimeEvent... events) {
-            return () ->
-                producerChannel
-                    .output()
-                    .send(
-                        MessageBuilder.withPayload(Arrays.array(events))
-                            .setHeader("routingKey", "eventProducer")
-                            .build()
-                    );
-        }
-
         @Test
         void testGraphqlSubscriptionPROCESS_DEPLOYED() {
             Map<String, Object> variables = new StringObjectMapBuilder().put("appName", "default-app").get();
 
             var document = """
-                subscription($appName: String!) {
-                  engineEvents(appName: [$appName], eventType: PROCESS_DEPLOYED) {
-                    processDefinitionKey
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!) {
+              engineEvents(appName: [$appName], eventType: PROCESS_DEPLOYED) {
+                processDefinitionKey
+                eventType
+              }
+            }""";
 
             CloudProcessDeployedEvent event1 = new CloudProcessDeployedEventImpl(
                 "id",
@@ -402,13 +699,13 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventType: EngineEventType!) {
-                  engineEvents(appName: [$appName], eventType: [$eventType]) {
-                    processInstanceId
-                    processDefinitionId
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!, $eventType: EngineEventType!) {
+              engineEvents(appName: [$appName], eventType: [$eventType]) {
+                processInstanceId
+                processDefinitionId
+                eventType
+              }
+            }""";
 
             CloudBPMNSignalReceivedEvent event1 = new CloudBPMNSignalReceivedEventImpl(
                 "id",
@@ -462,13 +759,13 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventType: EngineEventType!) {
-                  engineEvents(appName: [$appName], eventType: [$eventType]) {
-                    processInstanceId
-                    processDefinitionId
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!, $eventType: EngineEventType!) {
+              engineEvents(appName: [$appName], eventType: [$eventType]) {
+                processInstanceId
+                processDefinitionId
+                eventType
+              }
+            }""";
 
             CloudBPMNSignalReceivedEvent event1 = new CloudBPMNSignalReceivedEventImpl(
                 "id",
@@ -522,14 +819,14 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventTypes: [EngineEventType!]) {
-                  engineEvents(appName: [$appName], eventType: $eventTypes) {
-                    processInstanceId
-                    processDefinitionId
-                    entity
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!, $eventTypes: [EngineEventType!]) {
+              engineEvents(appName: [$appName], eventType: $eventTypes) {
+                processInstanceId
+                processDefinitionId
+                entity
+                eventType
+              }
+            }""";
 
             var bpmnTimer = new BPMNTimerImpl("timerId");
             bpmnTimer.setTimerPayload(new TimerPayload());
@@ -738,13 +1035,13 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventTypes: [EngineEventType!]) {
-                  engineEvents(appName: [$appName], eventType: $eventTypes) {
-                    processInstanceId
-                    processDefinitionId
-                    eventType
-                  }
-                }""";
+            subscription($appName: String!, $eventTypes: [EngineEventType!]) {
+              engineEvents(appName: [$appName], eventType: $eventTypes) {
+                processInstanceId
+                processDefinitionId
+                eventType
+              }
+            }""";
 
             var bpmnMessage = new BPMNMessageImpl("messageId");
             CloudBPMNMessageEvent event1 = new CloudBPMNMessageSentEventImpl(
@@ -851,20 +1148,16 @@ class ActivitiGraphQLWsNativeStarterIT {
 
         private static Predicate<List> messageMatches(List<Map<String, Object>> messages) {
             return m ->
-                messages
-                    .stream()
-                    .allMatch(message ->
-                        m
-                            .stream()
-                            .anyMatch(o -> {
-                                var map = ((Map) o);
-                                return (
-                                    map.get("processInstanceId").equals(message.get("processInstanceId")) &&
-                                    map.get("processDefinitionId").equals(message.get("processDefinitionId")) &&
-                                    map.get("eventType").equals(message.get("eventType"))
-                                );
-                            })
-                    );
+                messages.stream().allMatch(message ->
+                    m.stream().anyMatch(o -> {
+                        var map = (Map) o;
+                        return (
+                            map.get("processInstanceId").equals(message.get("processInstanceId")) &&
+                            map.get("processDefinitionId").equals(message.get("processDefinitionId")) &&
+                            map.get("eventType").equals(message.get("eventType"))
+                        );
+                    })
+                );
         }
 
         @Test
@@ -876,13 +1169,13 @@ class ActivitiGraphQLWsNativeStarterIT {
                 .get();
 
             var document = """
-                subscription($appName: String!, $eventTypes: [EngineEventType!], $actor: String!) {
-                  engineEvents(appName: [$appName], eventType: $eventTypes, actor: [$actor]) {
-                    processInstanceId
-                    eventType
-                    actor
-                  }
-                }""";
+            subscription($appName: String!, $eventTypes: [EngineEventType!], $actor: String!) {
+              engineEvents(appName: [$appName], eventType: $eventTypes, actor: [$actor]) {
+                processInstanceId
+                eventType
+                actor
+              }
+            }""";
 
             CloudProcessCompletedEvent event1 = new CloudProcessCompletedEventImpl() {
                 {

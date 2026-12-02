@@ -69,16 +69,14 @@ import org.springframework.test.web.servlet.MvcResult;
 @WebMvcTest(AuditEventsControllerV2Impl.class)
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
-@Import(
-    {
-        EventRepresentationModelAssemblerConfiguration.class,
-        AuditAPIAutoConfiguration.class,
-        AuditJPAAutoConfiguration.class,
-        AuditJPASecurityAutoConfiguration.class,
-        AlfrescoWebAutoConfiguration.class,
-        AuditEventsService.class,
-    }
-)
+@Import({
+    EventRepresentationModelAssemblerConfiguration.class,
+    AuditAPIAutoConfiguration.class,
+    AuditJPAAutoConfiguration.class,
+    AuditJPASecurityAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+    AuditEventsService.class,
+})
 class AuditEventsControllerV2ImplWebMvcTest {
 
     @MockitoBean
@@ -124,7 +122,7 @@ class AuditEventsControllerV2ImplWebMvcTest {
 
         Sort sort = pageableCaptor.getValue().getSort();
         assertThat(sort.isSorted()).isTrue();
-        assertThat(sort).containsExactly(new Sort.Order(Sort.Direction.DESC, "timestamp"));
+        assertThat(sort).containsExactly(Sort.Order.desc("timestamp").nullsFirst());
     }
 
     @Test
@@ -136,9 +134,7 @@ class AuditEventsControllerV2ImplWebMvcTest {
 
         mockMvc.perform(get("/{version}/events", "v2").param("sort", "timestamp,asc")).andExpect(status().isOk());
 
-        assertThat(pageableCaptor.getValue().getSort()).containsExactly(
-            new Sort.Order(Sort.Direction.ASC, "timestamp")
-        );
+        assertThat(pageableCaptor.getValue().getSort()).containsExactly(Sort.Order.asc("timestamp").nullsLast());
     }
 
     @Test

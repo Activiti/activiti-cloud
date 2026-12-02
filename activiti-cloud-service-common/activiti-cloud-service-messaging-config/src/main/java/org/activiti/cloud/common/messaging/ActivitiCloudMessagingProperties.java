@@ -36,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 import org.springframework.cloud.stream.binder.ConsumerProperties;
+import org.springframework.cloud.stream.config.BindingProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.util.LinkedCaseInsensitiveMap;
 import org.springframework.validation.annotation.Validated;
@@ -488,12 +489,14 @@ public class ActivitiCloudMessagingProperties {
 
         private final Map<String, String> registrationBindings = new LinkedCaseInsensitiveMap<>();
 
+        private final Map<String, BindingProperties> bindings = new LinkedCaseInsensitiveMap<>();
+
         @NotEmpty
         private String group = "function-router";
 
         private String errorHandlerDefinition;
 
-        private int maxRetries = 3;
+        private int maxRetries = 1;
 
         private Duration retryInterval = Duration.ofMillis(10);
 
@@ -528,15 +531,13 @@ public class ActivitiCloudMessagingProperties {
         public Map<String, List<String>> registrations() {
             Map<String, List<String>> result = new LinkedCaseInsensitiveMap<>();
 
-            registrations
-                .values()
-                .forEach(it -> {
-                    it.forEach((key, value) ->
-                        result.compute(key, (k, v) ->
-                            v == null ? value : Stream.concat(v.stream(), value.stream()).distinct().toList()
-                        )
-                    );
-                });
+            registrations.values().forEach(it -> {
+                it.forEach((key, value) ->
+                    result.compute(key, (k, v) ->
+                        v == null ? value : Stream.concat(v.stream(), value.stream()).distinct().toList()
+                    )
+                );
+            });
 
             return result;
         }
@@ -609,38 +610,34 @@ public class ActivitiCloudMessagingProperties {
         }
 
         public void register(String bindingName, String functionBeanName) {
-            destinations
-                .keySet()
-                .forEach(routingContext ->
-                    Optional.ofNullable(destinations.get(routingContext))
-                        .map(it -> it.get(bindingName))
-                        .ifPresent(destination -> {
-                            registrations(routingContext)
-                                .computeIfAbsent(destination, key -> new ArrayList<>())
-                                .add(functionBeanName);
-                            registrationBindings.put(functionBeanName, bindingName);
-                        })
-                );
+            destinations.keySet().forEach(routingContext ->
+                Optional.ofNullable(destinations.get(routingContext))
+                    .map(it -> it.get(bindingName))
+                    .ifPresent(destination -> {
+                        registrations(routingContext)
+                            .computeIfAbsent(destination, key -> new ArrayList<>())
+                            .add(functionBeanName);
+                        registrationBindings.put(functionBeanName, bindingName);
+                    })
+            );
         }
 
         public void register(String bindingName, String functionBeanName, String connectorType) {
-            destinations
-                .keySet()
-                .forEach(routingContext ->
-                    Optional.ofNullable(destinations.get(routingContext))
-                        .map(it -> it.get(bindingName))
-                        .ifPresent(destinations ->
-                            Stream.of(destinations.split(","))
-                                .filter(connectorType::equals)
-                                .findFirst()
-                                .ifPresent(destination -> {
-                                    registrations(routingContext)
-                                        .computeIfAbsent(destination, key -> new ArrayList<>())
-                                        .add(functionBeanName);
-                                    registrationBindings.put(functionBeanName, bindingName);
-                                })
-                        )
-                );
+            destinations.keySet().forEach(routingContext ->
+                Optional.ofNullable(destinations.get(routingContext))
+                    .map(it -> it.get(bindingName))
+                    .ifPresent(destinations ->
+                        Stream.of(destinations.split(","))
+                            .filter(connectorType::equals)
+                            .findFirst()
+                            .ifPresent(destination -> {
+                                registrations(routingContext)
+                                    .computeIfAbsent(destination, key -> new ArrayList<>())
+                                    .add(functionBeanName);
+                                registrationBindings.put(functionBeanName, bindingName);
+                            })
+                    )
+            );
         }
 
         public Optional<String> bindingNameFor(String functionBeanName) {
@@ -715,6 +712,10 @@ public class ActivitiCloudMessagingProperties {
 
         public void setRequestTimeout(Duration requestTimeout) {
             this.requestTimeout = requestTimeout;
+        }
+
+        public Map<String, BindingProperties> bindings() {
+            return bindings;
         }
     }
 

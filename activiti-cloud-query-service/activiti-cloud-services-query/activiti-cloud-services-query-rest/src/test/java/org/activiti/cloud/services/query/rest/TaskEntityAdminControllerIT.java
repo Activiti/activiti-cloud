@@ -34,6 +34,7 @@ import org.activiti.api.runtime.shared.security.SecurityManager;
 import org.activiti.cloud.alfresco.argument.resolver.AlfrescoPageRequest;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
 import org.activiti.cloud.conf.QueryRestWebMvcAutoConfiguration;
+import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.app.repository.EntityFinder;
 import org.activiti.cloud.services.query.app.repository.ProcessDefinitionRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
@@ -62,11 +63,14 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @WebMvcTest(TaskAdminController.class)
-@Import(
-    { QueryRestWebMvcAutoConfiguration.class, CommonModelAutoConfiguration.class, AlfrescoWebAutoConfiguration.class }
-)
+@Import({
+    QueryRestWebMvcAutoConfiguration.class,
+    CommonModelAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+})
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
 @WithMockUser
@@ -122,7 +126,13 @@ public class TaskEntityAdminControllerIT {
     private ProcessInstanceHierarchyRepository processInstanceHierarchyRepository;
 
     @MockitoBean
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoBean
     private EntityManagerFactory entityManagerFactory;
+
+    @MockitoBean
+    private ApplicationRepository applicationRepository;
 
     @BeforeEach
     void setUp() {
@@ -182,9 +192,8 @@ public class TaskEntityAdminControllerIT {
         given(taskRepository.findAll(restrictionPredicate)).willReturn(Collections.singletonList(taskEntity));
 
         //when
-        this.mockMvc.perform(
-                get("/admin/v1/tasks/{taskId}", taskEntity.getId()).accept(MediaType.APPLICATION_JSON_VALUE)
-            )
+        this.mockMvc
+            .perform(get("/admin/v1/tasks/{taskId}", taskEntity.getId()).accept(MediaType.APPLICATION_JSON_VALUE))
             //then
             .andExpect(status().isOk());
     }

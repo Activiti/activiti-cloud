@@ -49,6 +49,12 @@ public class QueryConsumerApplicationRabbitmqPrefixIT extends QueryConsumerAppli
 
     @Test
     @Override
+    void anonymousRabbitQueues() {
+        assertThat(binderFactoryListenerTestContext.getAnonymousQueues()).isEmpty();
+    }
+
+    @Test
+    @Override
     void rabbitExchanges() {
         assertThat(binderFactoryListenerTestContext.getExchanges())
             .isNotEmpty()

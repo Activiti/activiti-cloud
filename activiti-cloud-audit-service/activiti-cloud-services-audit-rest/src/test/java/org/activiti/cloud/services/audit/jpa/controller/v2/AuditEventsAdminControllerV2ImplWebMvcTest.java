@@ -65,16 +65,14 @@ import org.springframework.test.web.servlet.MvcResult;
 @WebMvcTest(AuditEventsAdminControllerV2Impl.class)
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
-@Import(
-    {
-        EventRepresentationModelAssemblerConfiguration.class,
-        AuditAPIAutoConfiguration.class,
-        AuditJPAAutoConfiguration.class,
-        AlfrescoWebAutoConfiguration.class,
-        AuditJPAControllersAutoConfiguration.class,
-        AuditJPASecurityAutoConfiguration.class,
-    }
-)
+@Import({
+    EventRepresentationModelAssemblerConfiguration.class,
+    AuditAPIAutoConfiguration.class,
+    AuditJPAAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+    AuditJPAControllersAutoConfiguration.class,
+    AuditJPASecurityAutoConfiguration.class,
+})
 class AuditEventsAdminControllerV2ImplWebMvcTest {
 
     @MockitoBean
@@ -116,7 +114,7 @@ class AuditEventsAdminControllerV2ImplWebMvcTest {
 
         Sort sort = pageableCaptor.getValue().getSort();
         assertThat(sort.isSorted()).isTrue();
-        assertThat(sort).containsExactly(new Sort.Order(Sort.Direction.DESC, "timestamp"));
+        assertThat(sort).containsExactly(Sort.Order.desc("timestamp").nullsFirst());
     }
 
     @Test

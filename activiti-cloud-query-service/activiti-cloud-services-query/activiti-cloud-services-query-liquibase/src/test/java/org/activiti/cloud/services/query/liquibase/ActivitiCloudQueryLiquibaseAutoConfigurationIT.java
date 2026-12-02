@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.Statement;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,5 +58,98 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
         }
 
         assertThat(foundParentIdIndex).isTrue();
+    }
+
+    @Test
+    void shouldCreateActivityTypeStartedDateIndexForBpmnActivity() throws Exception {
+        boolean foundActivityTypeColumn = false;
+        boolean foundStartedDateColumn = false;
+
+        try (
+            Connection connection = dataSource.getConnection();
+            ResultSet indexes = connection.getMetaData().getIndexInfo(null, null, "BPMN_ACTIVITY", false, false)
+        ) {
+            while (indexes.next()) {
+                if ("BPMN_ACTIVITY_ACTIVITYTYPE_STARTEDDATE_IDX".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                    String columnName = indexes.getString("COLUMN_NAME");
+                    if (
+                        "ACTIVITY_TYPE".equalsIgnoreCase(columnName) &&
+                        indexes.getShort("ORDINAL_POSITION") == 1 &&
+                        "A".equalsIgnoreCase(indexes.getString("ASC_OR_DESC"))
+                    ) {
+                        foundActivityTypeColumn = true;
+                    } else if (
+                        "STARTED_DATE".equalsIgnoreCase(columnName) &&
+                        indexes.getShort("ORDINAL_POSITION") == 2 &&
+                        "D".equalsIgnoreCase(indexes.getString("ASC_OR_DESC"))
+                    ) {
+                        foundStartedDateColumn = true;
+                    }
+                }
+            }
+        }
+
+        assertThat(foundActivityTypeColumn).isTrue();
+        assertThat(foundStartedDateColumn).isTrue();
+    }
+
+    @Test
+    void shouldCreateRootUnlinkedStartDateIndexForProcessInstance() throws Exception {
+        boolean foundStartDateColumn = false;
+
+        try (
+            Connection connection = dataSource.getConnection();
+            ResultSet indexes = connection.getMetaData().getIndexInfo(null, null, "PROCESS_INSTANCE", false, false)
+        ) {
+            while (indexes.next()) {
+                if (
+                    "PI_ROOT_UNLINKED_STARTDATE_IDX".equalsIgnoreCase(indexes.getString("INDEX_NAME")) &&
+                    "START_DATE".equalsIgnoreCase(indexes.getString("COLUMN_NAME")) &&
+                    "D".equalsIgnoreCase(indexes.getString("ASC_OR_DESC"))
+                ) {
+                    foundStartDateColumn = true;
+                    break;
+                }
+            }
+        }
+
+        assertThat(foundStartDateColumn).isTrue();
+    }
+
+    @Test
+    void shouldCreateAllowSelfServiceColumnsOnTask() throws Exception {
+        try (Connection connection = dataSource.getConnection()) {
+            try (ResultSet columns = connection.getMetaData().getColumns(null, null, "TASK", "ALLOW_SELF_SERVICE")) {
+                assertThat(columns.next()).isTrue();
+                assertThat(columns.getString("IS_NULLABLE")).isEqualTo("NO");
+            }
+            try (
+                ResultSet columns = connection
+                    .getMetaData()
+                    .getColumns(null, null, "TASK", "ALLOW_SELF_SERVICE_DECLARED")
+            ) {
+                assertThat(columns.next()).isTrue();
+                assertThat(columns.getString("IS_NULLABLE")).isEqualTo("YES");
+            }
+        }
+    }
+
+    @Test
+    void shouldDefaultLegacyAllowSelfServiceToFalseAndDeclaredToNullWhenColumnsOmitted() throws Exception {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.executeUpdate("INSERT INTO task (id, priority) VALUES ('task-allow-self-service-default', 0)");
+
+            try (
+                ResultSet result = statement.executeQuery(
+                    "SELECT allow_self_service, allow_self_service_declared FROM task WHERE id = 'task-allow-self-service-default'"
+                )
+            ) {
+                assertThat(result.next()).isTrue();
+                assertThat(result.getBoolean("allow_self_service")).isFalse();
+                assertThat(result.wasNull()).isFalse();
+                result.getBoolean("allow_self_service_declared");
+                assertThat(result.wasNull()).isTrue();
+            }
+        }
     }
 }

@@ -109,6 +109,7 @@ public class QueryApplicationFunctionRouterIT extends QueryApplicationIT {
     @Test
     @Override
     void anonymousRabbitQueues() {
+        // subscriberRegistryConsumer was the sole contributor here and no longer exists.
         assertThat(binderFactoryListenerTestContext.getAnonymousQueues()).isEmpty();
     }
 

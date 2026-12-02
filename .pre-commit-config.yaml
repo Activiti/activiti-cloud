@@ -1,6 +1,6 @@
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: c4a0b883114b00d8d76b479c820ce7950211c99b # frozen: v4.5.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: check-merge-conflict
       - id: fix-byte-order-marker
@@ -22,21 +22,26 @@ repos:
           - java
           - markdown
         additional_dependencies:
-          - prettier@3.8.1
-          - prettier-plugin-java@2.8.1
+          - prettier@3.10.1
+          - prettier-plugin-java@2.12.0
         exclude: ^\.github/workflows/.*\.(lock\.yml|md)$
   - repo: https://github.com/sirosen/check-jsonschema
-    rev: 6b63472e72e1a91ed8a2f6d483790dfb644fa1d3 # frozen: 0.37.4
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c # frozen: 0.40.0
     hooks:
       - id: check-dependabot
       - id: check-github-actions
       - id: check-github-workflows
         exclude: ^\.github/workflows/.*\.lock\.yml$
-  - repo: https://github.com/returntocorp/semgrep
-    rev: 16f6e92bb512558496b05c1b695e482245876fc0 # frozen: v1.59.1
+  - repo: https://github.com/semgrep/pre-commit
+    rev: 5edb47f7049963d4aeee20b2d4843c2860a48112 # frozen: v1.187.0
     hooks:
       - id: semgrep
         types_or:
           - java
           - xml
         args: ["--config", ".semgrep.yaml", "--error", "--metrics=off"]
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+        exclude: '^\.github/workflows/.*\.lock\.yml$'

@@ -93,20 +93,18 @@ import tools.jackson.databind.ObjectMapper;
 @WebMvcTest(ProcessInstanceControllerImpl.class)
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
-@Import(
-    {
-        RuntimeBundleProperties.class,
-        CloudEventsAutoConfiguration.class,
-        ProcessEngineChannelsConfiguration.class,
-        ActivitiCoreCommonUtilAutoConfiguration.class,
-        ProcessExtensionsAutoConfiguration.class,
-        ServicesRestWebMvcAutoConfiguration.class,
-        ServicesCoreAutoConfiguration.class,
-        AlfrescoWebAutoConfiguration.class,
-        StreamConfig.class,
-        CacheAutoConfiguration.class,
-    }
-)
+@Import({
+    RuntimeBundleProperties.class,
+    CloudEventsAutoConfiguration.class,
+    ProcessEngineChannelsConfiguration.class,
+    ActivitiCoreCommonUtilAutoConfiguration.class,
+    ProcessExtensionsAutoConfiguration.class,
+    ServicesRestWebMvcAutoConfiguration.class,
+    ServicesCoreAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+    StreamConfig.class,
+    CacheAutoConfiguration.class,
+})
 class ProcessInstanceControllerImplIT {
 
     @Autowired
@@ -240,8 +238,7 @@ class ProcessInstanceControllerImplIT {
     }
 
     @Test
-    void should_startProcessReturnUnprocessableEntity_when_unprocessableEntityExceptionIsThrownByController()
-        throws Exception {
+    void should_startProcessReturnUnprocessableEntity_when_unprocessableEntityExceptionIsThrownByController() throws Exception {
         StartProcessPayload cmd = ProcessPayloadBuilder.start().withProcessDefinitionId("1").build();
 
         willThrow(new UnprocessableEntityException("Unprocessable entry"))

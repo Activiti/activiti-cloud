@@ -15,6 +15,7 @@
  */
 package org.activiti.services.connectors.conf;
 
+import java.time.Clock;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.activiti.cloud.api.process.model.ConnectorIncidentEvent;
@@ -37,7 +38,9 @@ import org.activiti.runtime.api.connector.DefaultServiceTaskBehavior;
 import org.activiti.runtime.api.connector.IntegrationContextBuilder;
 import org.activiti.services.connectors.IntegrationRequestSender;
 import org.activiti.services.connectors.behavior.MQServiceTaskBehavior;
+import org.activiti.services.connectors.channel.AggregateIntegrationEventCmdFactory;
 import org.activiti.services.connectors.channel.ConnectorIncidentEventHandler;
+import org.activiti.services.connectors.channel.EphemeralMappingResolver;
 import org.activiti.services.connectors.channel.IntegrationRequestBuilder;
 import org.activiti.services.connectors.channel.IntegrationRequestReplayer;
 import org.activiti.services.connectors.channel.ProcessEngineIntegrationChannels;
@@ -46,9 +49,12 @@ import org.activiti.services.connectors.channel.ServiceTaskIntegrationErrorEvent
 import org.activiti.services.connectors.channel.ServiceTaskIntegrationResultEventHandler;
 import org.activiti.services.connectors.enricher.IntegrationContextEnricher;
 import org.activiti.services.connectors.message.IntegrationContextMessageBuilderFactory;
+import org.activiti.services.connectors.recovery.OrphanedIntegrationRecoveryProperties;
+import org.activiti.spring.process.ProcessExtensionService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -60,6 +66,7 @@ import org.springframework.resilience.annotation.EnableResilientMethods;
 @AutoConfigureBefore(value = ConnectorsAutoConfiguration.class)
 @PropertySource("classpath:config/integration-result-stream.properties")
 @EnableResilientMethods
+@EnableConfigurationProperties(OrphanedIntegrationRecoveryProperties.class)
 public class CloudConnectorsAutoConfiguration {
 
     private static final String LOCAL_SERVICE_TASK_BEHAVIOUR_BEAN_NAME = "localServiceTaskBehaviour";
@@ -69,35 +76,48 @@ public class CloudConnectorsAutoConfiguration {
     public ServiceTaskIntegrationResultEventHandler serviceTaskIntegrationResultEventHandler(
         RuntimeService runtimeService,
         IntegrationContextService integrationContextService,
-        RuntimeBundleProperties runtimeBundleProperties,
         ManagementService managementService,
-        ProcessEngineEventsAggregator processEngineEventsAggregator,
         VariablesPropagator variablesPropagator,
-        ServiceTaskIntegrationCompletionHandler serviceTaskIntegrationCompletionHandler
+        ServiceTaskIntegrationCompletionHandler serviceTaskIntegrationCompletionHandler,
+        AggregateIntegrationEventCmdFactory aggregateIntegrationEventCmdFactory
     ) {
         return new ServiceTaskIntegrationResultEventHandler(
             runtimeService,
             integrationContextService,
-            runtimeBundleProperties,
             managementService,
-            processEngineEventsAggregator,
             variablesPropagator,
-            serviceTaskIntegrationCompletionHandler
+            serviceTaskIntegrationCompletionHandler,
+            aggregateIntegrationEventCmdFactory
+        );
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public EphemeralMappingResolver ephemeralMappingResolver(ProcessExtensionService processExtensionService) {
+        return new EphemeralMappingResolver(processExtensionService);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AggregateIntegrationEventCmdFactory aggregateIntegrationEventCmdFactory(
+        RuntimeBundleProperties runtimeBundleProperties,
+        ProcessEngineEventsAggregator processEngineEventsAggregator,
+        EphemeralMappingResolver ephemeralMappingResolver
+    ) {
+        return new AggregateIntegrationEventCmdFactory(
+            runtimeBundleProperties,
+            processEngineEventsAggregator,
+            ephemeralMappingResolver
         );
     }
 
     @Bean
     @ConditionalOnMissingBean
     public ServiceTaskIntegrationCompletionHandler serviceTaskIntegrationCompletionHandler(
-        RuntimeBundleProperties runtimeBundleProperties,
         ManagementService managementService,
-        ProcessEngineEventsAggregator processEngineEventsAggregator
+        AggregateIntegrationEventCmdFactory aggregateIntegrationEventCmdFactory
     ) {
-        return new ServiceTaskIntegrationCompletionHandler(
-            runtimeBundleProperties,
-            managementService,
-            processEngineEventsAggregator
-        );
+        return new ServiceTaskIntegrationCompletionHandler(managementService, aggregateIntegrationEventCmdFactory);
     }
 
     @FunctionBinding(input = ProcessEngineIntegrationChannels.INTEGRATION_RESULTS_CONSUMER)
@@ -114,15 +134,13 @@ public class CloudConnectorsAutoConfiguration {
         RuntimeService runtimeService,
         IntegrationContextService integrationContextService,
         ManagementService managementService,
-        RuntimeBundleProperties runtimeBundleProperties,
-        ProcessEngineEventsAggregator processEngineEventsAggregator
+        AggregateIntegrationEventCmdFactory aggregateIntegrationEventCmdFactory
     ) {
         return new ServiceTaskIntegrationErrorEventHandler(
             runtimeService,
             integrationContextService,
             managementService,
-            runtimeBundleProperties,
-            processEngineEventsAggregator
+            aggregateIntegrationEventCmdFactory
         );
     }
 
@@ -160,9 +178,15 @@ public class CloudConnectorsAutoConfiguration {
     @ConditionalOnMissingBean
     public IntegrationRequestBuilder integrationRequestBuilder(
         RuntimeBundleInfoAppender runtimeBundleInfoAppender,
-        FunctionBindingConfiguration.BindingResolver bindingResolver
+        FunctionBindingConfiguration.BindingResolver bindingResolver,
+        OrphanedIntegrationRecoveryProperties orphanedIntegrationRecoveryProperties
     ) {
-        return new IntegrationRequestBuilder(runtimeBundleInfoAppender, bindingResolver);
+        return new IntegrationRequestBuilder(
+            runtimeBundleInfoAppender,
+            bindingResolver,
+            orphanedIntegrationRecoveryProperties,
+            Clock.systemUTC()
+        );
     }
 
     @Bean

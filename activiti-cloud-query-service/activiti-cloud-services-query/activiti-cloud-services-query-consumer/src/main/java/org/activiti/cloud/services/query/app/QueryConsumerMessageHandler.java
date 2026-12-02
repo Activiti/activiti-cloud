@@ -46,6 +46,13 @@ public class QueryConsumerMessageHandler
     }
 
     @Override
+    public QueryConsumerMessageHandler chunkSize(int chunkSize) {
+        super.chunkSize(chunkSize);
+
+        return this;
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void accept(Message<List<CloudRuntimeEvent<?, ?>>> message) {
         beforeCommit(() -> queryEventsChannel.send(message));

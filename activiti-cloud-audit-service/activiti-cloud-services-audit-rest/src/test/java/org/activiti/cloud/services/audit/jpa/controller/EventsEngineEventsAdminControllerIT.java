@@ -70,26 +70,24 @@ import org.springframework.test.web.servlet.MvcResult;
 @WebMvcTest(AuditEventsAdminControllerImpl.class)
 @EnableSpringDataWebSupport
 @AutoConfigureMockMvc
-@Import(
-    {
-        EventRepresentationModelAssemblerConfiguration.class,
-        AuditAPIAutoConfiguration.class,
-        AuditJPAAutoConfiguration.class,
-        AlfrescoWebAutoConfiguration.class,
-        AuditJPAControllersAutoConfiguration.class,
-        AuditJPASecurityAutoConfiguration.class,
-    }
-)
+@Import({
+    EventRepresentationModelAssemblerConfiguration.class,
+    AuditAPIAutoConfiguration.class,
+    AuditJPAAutoConfiguration.class,
+    AlfrescoWebAutoConfiguration.class,
+    AuditJPAControllersAutoConfiguration.class,
+    AuditJPASecurityAutoConfiguration.class,
+})
 class EventsEngineEventsAdminControllerIT {
 
     private static final String HEADER_ATTACHMENT_FILENAME = "attachment;filename=";
     private static final String CSV_FILENAME = "20220710_testApp_audit.csv";
 
     private static String CSV_CONTENT = """
-        "ACTOR","APPNAME","APPVERSION","BUSINESSKEY","ENTITY","ENTITYID","EVENTTYPE","ID","MESSAGEID","PARENTPROCESSINSTANCEID","PROCESSDEFINITIONID","PROCESSDEFINITIONKEY","PROCESSDEFINITIONVERSION","PROCESSINSTANCEID","SEQUENCENUMBER","SERVICEFULLNAME","SERVICENAME","SERVICETYPE","SERVICEVERSION","TIME"
-        "service_user","testApp","","","{""appVersion"":null,""businessKey"":null,""completedDate"":null,""id"":""10"",""initiator"":null,""name"":null,""parentId"":null,""processDefinitionId"":""1"",""processDefinitionKey"":null,""processDefinitionName"":null,""processDefinitionVersion"":null,""rootProcessInstanceId"":null,""startDate"":null,""status"":null}","","PROCESS_STARTED","processEventId","","","1","","","10","0","","rb-my-app","","","2022-07-07 14:59:37"
-        "service_user","testApp","","","{""name"":""var"",""type"":null,""value"":null,""processInstanceId"":""processId"",""taskId"":""taskId"",""taskVariable"":true}","var","VARIABLE_CREATED","variableEventId","","","1","","","10","0","","rb-my-app","","","2022-07-07 14:59:37"
-        """;
+    "ACTOR","APPNAME","APPVERSION","BUSINESSKEY","ENTITY","ENTITYID","EVENTTYPE","ID","MESSAGEID","PARENTPROCESSINSTANCEID","PROCESSDEFINITIONID","PROCESSDEFINITIONKEY","PROCESSDEFINITIONVERSION","PROCESSINSTANCEID","SEQUENCENUMBER","SERVICEFULLNAME","SERVICENAME","SERVICETYPE","SERVICEVERSION","TIME"
+    "service_user","testApp","","","{""appVersion"":null,""businessKey"":null,""completedDate"":null,""id"":""10"",""initiator"":null,""name"":null,""parentId"":null,""processDefinitionId"":""1"",""processDefinitionKey"":null,""processDefinitionName"":null,""processDefinitionVersion"":null,""rootProcessInstanceId"":null,""startDate"":null,""status"":null}","","PROCESS_STARTED","processEventId","","","1","","","10","0","","rb-my-app","","","2022-07-07 14:59:37"
+    "service_user","testApp","","","{""name"":""var"",""type"":null,""value"":null,""processInstanceId"":""processId"",""taskId"":""taskId"",""taskVariable"":true}","var","VARIABLE_CREATED","variableEventId","","","1","","","10","0","","rb-my-app","","","2022-07-07 14:59:37"
+    """;
 
     @MockitoBean
     private EventsRepository eventsRepository;
@@ -180,9 +178,7 @@ class EventsEngineEventsAdminControllerIT {
         events.add(buildVariableAuditEventEntity(2));
 
         Page<AuditEventEntity> page = new PageImpl<>(events);
-        given(
-            eventsRepository.findAllByTimestampBetweenOrderByTimestampDesc(anyLong(), anyLong(), any(Pageable.class))
-        ).willReturn(page);
+        given(eventsRepository.findAllByTimestampBetween(anyLong(), anyLong(), any(Pageable.class))).willReturn(page);
 
         MvcResult response = mockMvc
             .perform(
@@ -209,9 +205,10 @@ class EventsEngineEventsAdminControllerIT {
         PageRequest page2Request = PageRequest.of(1, 1000, Sort.by(Sort.Direction.DESC, "timestamp"));
         Page<AuditEventEntity> page2 = new PageImpl<>(page2Events, page2Request, 2000);
 
-        given(
-            eventsRepository.findAllByTimestampBetweenOrderByTimestampDesc(anyLong(), anyLong(), any(Pageable.class))
-        ).willReturn(page1, page2);
+        given(eventsRepository.findAllByTimestampBetween(anyLong(), anyLong(), any(Pageable.class))).willReturn(
+            page1,
+            page2
+        );
 
         MvcResult response = mockMvc
             .perform(
@@ -229,9 +226,9 @@ class EventsEngineEventsAdminControllerIT {
     void exportEventsEmpty() throws Exception {
         // Empty page
         Page<AuditEventEntity> emptyPage = new PageImpl<>(List.of());
-        given(
-            eventsRepository.findAllByTimestampBetweenOrderByTimestampDesc(anyLong(), anyLong(), any(Pageable.class))
-        ).willReturn(emptyPage);
+        given(eventsRepository.findAllByTimestampBetween(anyLong(), anyLong(), any(Pageable.class))).willReturn(
+            emptyPage
+        );
 
         MvcResult response = mockMvc
             .perform(

@@ -33,6 +33,10 @@ import static org.activiti.cloud.common.messaging.config.test.TestBindingsChanne
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.cloud.function.context.FunctionProperties.FUNCTION_DEFINITION;
 import static org.springframework.cloud.function.context.FunctionRegistration.REGISTRATION_NAME_SUFFIX;
 
@@ -41,12 +45,15 @@ import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -63,6 +70,9 @@ import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
 import org.springframework.amqp.core.DeclarableCustomizer;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.support.AmqpHeaders;
@@ -80,10 +90,16 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
+import org.springframework.integration.MessageTimeoutException;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.MessageHeaders;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.support.ErrorMessage;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.resilience.annotation.EnableResilientMethods;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.util.MimeTypeUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -105,6 +121,7 @@ import tools.jackson.databind.ObjectMapper;
         "spring.cloud.stream.bindings.engineEventsConsumer.destination=engine-events",
         "spring.cloud.stream.bindings.integrationRequests.destination=integration-requests",
         "spring.cloud.stream.bindings.integrationRequests.group=${spring.application.name}",
+        "spring.cloud.stream.bindings.integrationRequests.error-handler-definition=errorMessageConsumer",
         "spring.cloud.stream.bindings.scriptRuntimeConsumer.destination=script.EXECUTE",
         "spring.cloud.stream.bindings.scriptRuntimeConsumer.group=${spring.application.name}",
         "spring.cloud.stream.bindings.restConsumer.destination=rest.GET,rest.POST",
@@ -128,7 +145,7 @@ import tools.jackson.databind.ObjectMapper;
         "activiti.cloud.messaging.function-router.routes.auditProducer.override-required-producer-groups=consumer",
         "activiti.cloud.messaging.function-router.routes.auditProducerIncidents.override-required-producer-groups=consumer",
         "activiti.cloud.messaging.function-router.anonymous.consumer.concurrency=2",
-        "activiti.cloud.messaging.function-router.request-timeout=1s",
+        "activiti.cloud.messaging.function-router.request-timeout=10s",
     }
 )
 @EnableTestBinder
@@ -153,6 +170,8 @@ public class FunctionRouterBindingConfigurationIT {
     private static final AtomicReference<String> getPayload = new AtomicReference<>();
     private static final AtomicReference<String> postPayload = new AtomicReference<>();
     private static final AtomicReference<TypedPayload> receivedTypedPayload = new AtomicReference<>();
+
+    private static final AtomicBoolean isInterrupted = new AtomicBoolean(false);
 
     @Autowired
     private TestBindingsChannels channels;
@@ -196,7 +215,14 @@ public class FunctionRouterBindingConfigurationIT {
     @Autowired
     private FunctionRouterExecutorFactory functionRouterExecutorFactory;
 
+    @MockitoSpyBean
+    private Consumer<ErrorMessage> functionRouterErrorMessageHandler;
+
+    @MockitoSpyBean
+    private Consumer<ErrorMessage> errorMessageConsumer;
+
     @TestConfiguration
+    @EnableResilientMethods
     static class ApplicationConfig {
 
         @Bean(FUNCTION_HANDLER_NAME)
@@ -273,6 +299,41 @@ public class FunctionRouterBindingConfigurationIT {
         public Consumer<Message<TypedPayload>> integrationResultTypedConsumerHandler() {
             return message -> receivedTypedPayload.set(message.getPayload());
         }
+
+        @Bean
+        @FunctionBinding(input = INTEGRATION_REQUESTS)
+        public Consumer<Message<TypedPayload>> integrationRequestsConsumerHandler() {
+            return message -> {
+                Optional.ofNullable(message.getHeaders().get("timeout", Duration.class)).ifPresentOrElse(
+                    timeout -> {
+                        await()
+                            .atMost(timeout)
+                            .pollInSameThread()
+                            .until(() -> Thread.currentThread().isInterrupted());
+
+                        isInterrupted.set(Thread.currentThread().isInterrupted());
+                    },
+                    () -> {
+                        throw new RuntimeException("optimistic locking exception");
+                    }
+                );
+            };
+        }
+
+        @Bean
+        Consumer<ErrorMessage> errorMessageConsumer() {
+            return new ErrorMessageConsumer();
+        }
+
+        static class ErrorMessageConsumer implements Consumer<ErrorMessage> {
+
+            @Override
+            public void accept(ErrorMessage errorMessage) {
+                if (errorMessage.getPayload() instanceof MessagingException messagingException) {
+                    throw messagingException;
+                }
+            }
+        }
     }
 
     public static class TypedPayload {
@@ -321,6 +382,23 @@ public class FunctionRouterBindingConfigurationIT {
         assertThat(bindingResolver.getBindingDestination("integrationRequests")).isEqualTo("integration-requests");
         assertThat(bindingResolver.getBindingDestination("commandResults")).isEqualTo("command-results");
         assertThat(bindingResolver.getBindingDestination("fooBar")).isEqualTo("fooBar");
+    }
+
+    @Test
+    void functionRouterBindings() {
+        assertThat(messagingProperties.getFunctionRouter().bindings())
+            .extracting(Map::keySet)
+            .asInstanceOf(InstanceOfAssertFactories.set(String.class))
+            .containsOnly(
+                "commandConsumer",
+                "queryConsumer",
+                "auditConsumer",
+                "integrationRequests",
+                "scriptRuntimeConsumer",
+                "engineEventsConsumer",
+                "restConsumer",
+                "integrationResultTypedConsumer"
+            );
     }
 
     @Test
@@ -551,6 +629,58 @@ public class FunctionRouterBindingConfigurationIT {
     }
 
     @Test
+    void aggregateMessageDeliveryException() {
+        // given
+        Message<String> message = MessageBuilder.withPayload("Test")
+            .setHeader(FUNCTION_DESTINATION, "integration-requests")
+            .build();
+
+        ExceptionCaptor<RuntimeException> exceptionCaptor = new ExceptionCaptor<>();
+        ArgumentCaptor<ErrorMessage> errorMessageCaptor = ArgumentCaptor.forClass(ErrorMessage.class);
+        doAnswer(exceptionCaptor).when(functionRouterErrorMessageHandler).accept(errorMessageCaptor.capture());
+
+        // when
+        assertThatThrownBy(() -> input.send(message, "integration-requests"))
+            .hasCauseInstanceOf(RuntimeException.class)
+            .hasRootCauseMessage("optimistic locking exception");
+
+        assertThat(errorMessageCaptor.getValue()).extracting(ErrorMessage::getOriginalMessage).isNotNull();
+
+        assertThat(exceptionCaptor.getException())
+            .isInstanceOf(MessageDeliveryException.class)
+            .hasMessageContaining("Function router result errors");
+
+        verify(errorMessageConsumer, times(messagingProperties.getFunctionRouter().getMaxRetries())).accept(
+            any(ErrorMessage.class)
+        );
+    }
+
+    @Test
+    void messageTimeoutException() {
+        withRequestTimeout(Duration.ofSeconds(2), () -> {
+            // given
+            Message<String> message = MessageBuilder.withPayload("Test")
+                .setHeader(FUNCTION_DESTINATION, "integration-requests")
+                .setHeader("timeout", Duration.ofSeconds(3))
+                .build();
+
+            ExceptionCaptor<RuntimeException> exceptionCaptor = new ExceptionCaptor<>();
+            ArgumentCaptor<ErrorMessage> errorMessageCaptor = ArgumentCaptor.forClass(ErrorMessage.class);
+            doAnswer(exceptionCaptor).when(functionRouterErrorMessageHandler).accept(errorMessageCaptor.capture());
+
+            // when
+            assertThatThrownBy(() -> input.send(message, "integration-requests"))
+                .isInstanceOf(MessageTimeoutException.class)
+                .hasCauseInstanceOf(TimeoutException.class)
+                .isNotNull();
+
+            assertThat(errorMessageCaptor.getValue()).extracting(ErrorMessage::getOriginalMessage).isNotNull();
+            assertThat(exceptionCaptor.getException()).isInstanceOf(MessageTimeoutException.class);
+            assertThat(isInterrupted.get()).isTrue();
+        });
+    }
+
+    @Test
     void testConsumerBindings() {
         // given
         Message<String> message = MessageBuilder.withPayload("Test")
@@ -629,6 +759,27 @@ public class FunctionRouterBindingConfigurationIT {
         });
     }
 
+    public static class ExceptionCaptor<T extends Throwable> implements Answer<Object> {
+
+        private T result = null;
+
+        public T getException() {
+            return result;
+        }
+
+        @Override
+        public Object answer(InvocationOnMock invocation) throws Throwable {
+            // Call the actual method and store the result
+            try {
+                return invocation.callRealMethod();
+            } catch (Throwable e) {
+                result = (T) e;
+
+                throw e;
+            }
+        }
+    }
+
     @Test
     void testGetConnectorBindings() {
         // given
@@ -703,7 +854,7 @@ public class FunctionRouterBindingConfigurationIT {
     void messagingProperties() {
         assertThat(messagingProperties.getFunctionRouter().getMaxRetries()).isEqualTo(4);
         assertThat(messagingProperties.getFunctionRouter().getRetryInterval()).isEqualTo(Duration.ofMillis(100));
-        assertThat(messagingProperties.getFunctionRouter().getRequestTimeout()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(messagingProperties.getFunctionRouter().getRequestTimeout()).isEqualTo(Duration.ofSeconds(10));
     }
 
     @Test
@@ -735,7 +886,8 @@ public class FunctionRouterBindingConfigurationIT {
             Map.entry("script.EXECUTE", List.of("scriptRuntimeExecutor_registration")),
             Map.entry("rest.POST", List.of("restConsumerPostHandler_registration")),
             Map.entry("rest.GET", List.of("restConsumerGetHandler_registration")),
-            Map.entry("integration-result-typed", List.of("integrationResultTypedConsumerHandler_registration"))
+            Map.entry("integration-result-typed", List.of("integrationResultTypedConsumerHandler_registration")),
+            Map.entry("integration-requests", List.of("integrationRequestsConsumerHandler_registration"))
         );
     }
 
@@ -752,7 +904,8 @@ public class FunctionRouterBindingConfigurationIT {
             Map.entry("script.EXECUTE", List.of("scriptRuntimeExecutor_registration")),
             Map.entry("rest.GET", List.of("restConsumerGetHandler_registration")),
             Map.entry("rest.POST", List.of("restConsumerPostHandler_registration")),
-            Map.entry("integration-result-typed", List.of("integrationResultTypedConsumerHandler_registration"))
+            Map.entry("integration-result-typed", List.of("integrationResultTypedConsumerHandler_registration")),
+            Map.entry("integration-requests", List.of("integrationRequestsConsumerHandler_registration"))
         );
     }
 
@@ -879,13 +1032,10 @@ public class FunctionRouterBindingConfigurationIT {
         final var executions = IntStream.range(0, 100)
             .mapToObj(i -> MessageBuilder.withPayload(i).setHeader(FUNCTION_DEFINITION, "foo_registration").build())
             .map(m ->
-                CompletableFuture.runAsync(
-                    () -> {
-                        executionThreadMap.put(m.getPayload(), Thread.currentThread().getName());
-                        executionOrder.add(m.getPayload());
-                    },
-                    functionExecutorSelector.apply(m)
-                )
+                CompletableFuture.runAsync(() -> {
+                    executionThreadMap.put(m.getPayload(), Thread.currentThread().getName());
+                    executionOrder.add(m.getPayload());
+                }, functionExecutorSelector.apply(m))
             )
             .toArray(CompletableFuture[]::new);
 
@@ -906,18 +1056,15 @@ public class FunctionRouterBindingConfigurationIT {
         final var functionExecutor = functionExecutorSelector.apply(message);
         final var countDownLatch = new CountDownLatch(1);
 
-        final var futureResult = CompletableFuture.supplyAsync(
-            () -> {
-                try {
-                    countDownLatch.await();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+        final var futureResult = CompletableFuture.supplyAsync(() -> {
+            try {
+                countDownLatch.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
 
-                return null;
-            },
-            functionExecutor
-        );
+            return null;
+        }, functionExecutor);
 
         //when
         functionRouterExecutorFactory.destroy();
@@ -929,7 +1076,7 @@ public class FunctionRouterBindingConfigurationIT {
 
     @Test
     void functionRouterExecutorFactoryTimeout() {
-        assertThat(functionRouterExecutorFactory.getTimeout()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(functionRouterExecutorFactory.getTimeout()).isEqualTo(Duration.ofSeconds(10));
     }
 
     void withRabbitMqPrefix(String prefix, Consumer<String> runnable) {
@@ -941,6 +1088,18 @@ public class FunctionRouterBindingConfigurationIT {
             runnable.accept(prefix);
         } finally {
             messagingProperties.getRabbitmq().setPrefix(current);
+        }
+    }
+
+    void withRequestTimeout(Duration timeout, Runnable runnable) {
+        final var current = messagingProperties.getFunctionRouter().getRequestTimeout();
+
+        try {
+            messagingProperties.getFunctionRouter().setRequestTimeout(timeout);
+
+            runnable.run();
+        } finally {
+            messagingProperties.getFunctionRouter().setRequestTimeout(current);
         }
     }
 }

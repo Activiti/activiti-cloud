@@ -12,29 +12,25 @@
   <packaging>pom</packaging>
   <name>Activiti Cloud :: Dependencies Parent</name>
   <properties>
-    <spring-cloud.version>2025.1.2</spring-cloud.version>
-    <testcontainers.version>2.0.3</testcontainers.version>
     <graphql-java.version>26.1</graphql-java.version>
-    <postgresql.version>42.7.13</postgresql.version>
+    <spring-cloud.version>2025.1.4</spring-cloud.version>
     <commons-fileupload.version>1.6.0</commons-fileupload.version>
-    <netty.version>4.2.17.Final</netty.version>
-    <jackson.version>3.1.5</jackson.version>
-    <jackson2.version>2.22.1</jackson2.version>
+    <netty.version>4.2.21.Final</netty.version>
+    <jackson.version>3.1.7</jackson.version>
+    <jackson2.version>2.23.0</jackson2.version>
     <rest-assured.version>6.0.0</rest-assured.version>
     <!-- AAE-43864 temporary update for security issue -->
-    <plexus-utils.version>4.0.3</plexus-utils.version>
-    <!-- Security fix: CVE in BouncyCastle 1.81 https://hyland.atlassian.net/browse/AAE-44983 -->
-    <bcprov.version>1.84</bcprov.version>
+    <plexus-utils.version>4.1.0</plexus-utils.version>
     <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
-    <spring-kafka.version>4.0.6</spring-kafka.version>
+    <spring-kafka.version>4.1.2</spring-kafka.version>
     <!-- Security fix AAE-49996: hibernate-platform pins micrometer-core below the version Spring Boot manages. -->
-    <micrometer.version>1.16.6</micrometer.version>
+    <micrometer.version>1.18.0</micrometer.version>
     <!-- Security fix AAE-50658: override httpcore5 (incl. httpcore5-h2) transitive version. -->
-    <httpcore5.version>5.4.3</httpcore5.version>
+    <httpcore5.version>5.4.4</httpcore5.version>
     <!-- Security fix AAE-50658: override httpclient5 (incl. httpclient5-cache/-fluent) transitive version. -->
-    <httpclient5.version>5.6.4</httpclient5.version>
-    <!-- Security fix AAE-50657: override RabbitMQ amqp-client. Remove once the managed Spring Boot BOM ships amqp-client 5.33.1+. -->
-    <amqp-client.version>5.33.1</amqp-client.version>
+    <httpclient5.version>5.6.5</httpclient5.version>
+    <!-- Security fix AAE-52151 (was AAE-50657): override RabbitMQ amqp-client for GHSA-jh4v-gfqj-7rhx (frame-level OOM). Remove once the managed Spring Boot BOM ships amqp-client 5.34.0+. -->
+    <amqp-client.version>5.37.0</amqp-client.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -47,21 +43,9 @@
         <scope>import</scope>
       </dependency>
       <dependency>
-        <groupId>com.graphql-java</groupId>
-        <artifactId>graphql-java</artifactId>
-        <version>${graphql-java.version}</version>
-      </dependency>
-      <dependency>
         <groupId>org.hibernate.orm</groupId>
         <artifactId>hibernate-platform</artifactId>
         <version>${hibernate.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-      <dependency>
-        <groupId>org.testcontainers</groupId>
-        <artifactId>testcontainers-bom</artifactId>
-        <version>${testcontainers.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>
@@ -97,42 +81,6 @@
         <artifactId>micrometer-core</artifactId>
         <version>${micrometer.version}</version>
       </dependency>
-      <!-- AAE-46198 temporary Tomcat version overrides. Remove when upgrading to Spring Boot 4.1.x -->
-      <dependency>
-        <groupId>org.apache.tomcat</groupId>
-        <artifactId>tomcat-annotations-api</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat</groupId>
-        <artifactId>tomcat-jdbc</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat</groupId>
-        <artifactId>tomcat-jsp-api</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat.embed</groupId>
-        <artifactId>tomcat-embed-core</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat.embed</groupId>
-        <artifactId>tomcat-embed-el</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat.embed</groupId>
-        <artifactId>tomcat-embed-jasper</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.tomcat.embed</groupId>
-        <artifactId>tomcat-embed-websocket</artifactId>
-        <version>${tomcat.version}</version>
-      </dependency>
       <dependency>
         <groupId>org.springframework.cloud</groupId>
         <artifactId>spring-cloud-dependencies</artifactId>
@@ -151,18 +99,6 @@
         <artifactId>commons-fileupload</artifactId>
         <version>${commons-fileupload.version}</version>
       </dependency>
-      <dependency>
-        <groupId>org.postgresql</groupId>
-        <artifactId>postgresql</artifactId>
-        <version>${postgresql.version}</version>
-      </dependency>
-
-      <!-- Security fix: CVE in BouncyCastle 1.81 https://hyland.atlassian.net/browse/AAE-44983 -->
-      <dependency>
-        <groupId>org.bouncycastle</groupId>
-        <artifactId>bcprov-jdk18on</artifactId>
-        <version>${bcprov.version}</version>
-      </dependency>
 
       <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
       <dependency>
@@ -170,21 +106,6 @@
         <artifactId>spring-kafka</artifactId>
         <version>${spring-kafka.version}</version>
       </dependency>
-
-      <!-- Pin spring-amqp to 4.0.3 to avoid x-queue-leader-locator regression (spring-projects/spring-amqp#3478).
-           A property alone does not override a version managed by an import-scope BOM, so an explicit
-           dependencyManagement entry is required here. Remove when upgrading to Spring AMQP 4.0.5+ or 4.1.1+. -->
-      <dependency>
-        <groupId>org.springframework.amqp</groupId>
-        <artifactId>spring-amqp</artifactId>
-        <version>${spring-amqp.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.springframework.amqp</groupId>
-        <artifactId>spring-rabbit</artifactId>
-        <version>${spring-amqp.version}</version>
-      </dependency>
-      <!-- End spring-amqp pin -->
 
       <!-- Security fix AAE-50658: override httpcore5/httpcore5-h2. Remove once the managed Spring Boot BOM ships httpcore5 5.4.3+.-->
       <dependency>
@@ -207,9 +128,9 @@
         <version>${httpclient5.version}</version>
       </dependency>
 
-      <!-- Security fix AAE-50658: com.rabbitmq:amqp-client transitive version. Managed by the import-scope
+      <!-- Security fix AAE-52151 (was AAE-50658): com.rabbitmq:amqp-client transitive version. Managed by the import-scope
            Spring Boot BOM, so a property alone does not override it; an explicit dependencyManagement entry is
-           required. Remove once the managed Spring Boot BOM ships amqp-client 5.33.1+. -->
+           required. Remove once the managed Spring Boot BOM ships amqp-client 5.34.0+. -->
       <dependency>
         <groupId>com.rabbitmq</groupId>
         <artifactId>amqp-client</artifactId>

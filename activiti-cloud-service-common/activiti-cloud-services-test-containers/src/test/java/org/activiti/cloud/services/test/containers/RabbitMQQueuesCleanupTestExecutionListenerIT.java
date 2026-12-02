@@ -102,7 +102,8 @@ class RabbitMQQueuesCleanupTestExecutionListenerIT {
     }
 
     private static void declareQueue(RabbitMQContainer container, String vhost)
-        throws IOException, InterruptedException {
+        throws IOException, InterruptedException
+    {
         Container.ExecResult result = container.execInContainer(
             "rabbitmqadmin",
             "--vhost=" + vhost,
@@ -111,11 +112,14 @@ class RabbitMQQueuesCleanupTestExecutionListenerIT {
             "name=" + TEST_QUEUE,
             "durable=false"
         );
-        assertThat(result.getExitCode()).as("rabbitmqadmin declare queue stderr: " + result.getStderr()).isZero();
+        assertThat(result.getExitCode())
+            .as("rabbitmqadmin declare queue stderr: " + result.getStderr())
+            .isZero();
     }
 
     private static void publishMessage(RabbitMQContainer container, String vhost, String payload)
-        throws IOException, InterruptedException {
+        throws IOException, InterruptedException
+    {
         Container.ExecResult result = container.execInContainer(
             "rabbitmqadmin",
             "--vhost=" + vhost,
@@ -124,11 +128,14 @@ class RabbitMQQueuesCleanupTestExecutionListenerIT {
             "routing_key=" + TEST_QUEUE,
             "payload=" + payload
         );
-        assertThat(result.getExitCode()).as("rabbitmqadmin publish stderr: " + result.getStderr()).isZero();
+        assertThat(result.getExitCode())
+            .as("rabbitmqadmin publish stderr: " + result.getStderr())
+            .isZero();
     }
 
     private static int getMessageCount(RabbitMQContainer container, String vhost)
-        throws IOException, InterruptedException {
+        throws IOException, InterruptedException
+    {
         Container.ExecResult result = container.execInContainer(
             "rabbitmqctl",
             "list_queues",
@@ -138,7 +145,9 @@ class RabbitMQQueuesCleanupTestExecutionListenerIT {
             "-p",
             vhost
         );
-        assertThat(result.getExitCode()).as("rabbitmqctl list_queues stderr: " + result.getStderr()).isZero();
+        assertThat(result.getExitCode())
+            .as("rabbitmqctl list_queues stderr: " + result.getStderr())
+            .isZero();
 
         return result
             .getStdout()

@@ -101,14 +101,15 @@ public class QueryConsumerAutoConfiguration {
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer optimizer,
         EntityManager entityManager,
-        IntegrationFlow queryEventsQueueIntegrationFlow
+        IntegrationFlow queryEventsQueueIntegrationFlow,
+        @Value("${activiti.cloud.query.consumer.message-handler.chunk-size:100}") Integer chunkSize
     ) {
         return new QueryConsumerMessageHandler(
             eventHandlerContext,
             optimizer,
             entityManager,
             queryEventsQueueIntegrationFlow.getInputChannel()
-        );
+        ).chunkSize(chunkSize);
     }
 
     @Bean
@@ -118,8 +119,8 @@ public class QueryConsumerAutoConfiguration {
                 if (message instanceof ErrorMessage errorMessage) {
                     final var exception = errorMessage.getPayload();
                     final var failedMessage =
-                        exception instanceof MessageHandlingException
-                            ? ((MessageHandlingException) exception).getFailedMessage()
+                        exception instanceof MessageHandlingException messageHandlingException
+                            ? messageHandlingException.getFailedMessage()
                             : errorMessage.getOriginalMessage();
 
                     LOGGER.error(

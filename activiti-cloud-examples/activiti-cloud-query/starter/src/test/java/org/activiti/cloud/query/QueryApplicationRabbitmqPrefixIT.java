@@ -55,7 +55,7 @@ public class QueryApplicationRabbitmqPrefixIT extends QueryApplicationIT {
             .isNotEmpty()
             .hasSize(1)
             .satisfies(map ->
-                assertThat(map.keySet()).allMatch(key -> key.startsWith("default-app.queryEvents.anonymous."))
+                assertThat(map.keySet()).anyMatch(key -> key.startsWith("default-app.queryEvents.anonymous."))
             );
     }
 
