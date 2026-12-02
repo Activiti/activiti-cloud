@@ -41,6 +41,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.Transient;
 import java.io.Serializable;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashSet;
@@ -80,6 +81,9 @@ public class TaskEntity extends ActivitiEntityMetadata implements QueryCloudTask
 
     @Id
     private String id;
+
+    @Column(insertable = false, updatable = false)
+    private Instant lastVariableCleanup;
 
     private String assignee;
     private String name;
@@ -716,5 +720,10 @@ public class TaskEntity extends ActivitiEntityMetadata implements QueryCloudTask
         if (getClass() != obj.getClass()) return false;
         TaskEntity other = (TaskEntity) obj;
         return this.id != null && Objects.equals(id, other.id);
+    }
+
+    @Override
+    public Instant getLastVariableCleanup() {
+        return lastVariableCleanup;
     }
 }

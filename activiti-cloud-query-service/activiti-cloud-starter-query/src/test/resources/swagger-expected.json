@@ -582,6 +582,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "assignee",
           "in" : "query",
           "schema" : {
@@ -930,6 +937,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "assignee",
           "in" : "query",
           "schema" : {
@@ -1243,6 +1257,13 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "name" : "assignee",
@@ -2939,6 +2960,13 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "name" : "assignee",
@@ -7952,6 +7980,10 @@
       "QueryCloudTask_ProcessVariables" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -8488,6 +8520,10 @@
       "QueryCloudTask" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -9011,6 +9047,10 @@
       "QueryCloudTask_General" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {
