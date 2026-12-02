@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.notifications.graphql.starter;
 
+import static java.net.http.HttpClient.newHttpClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.introproventures.graphql.jpa.query.web.GraphQLController.GraphQLQueryRequest;
@@ -131,11 +132,11 @@ import tools.jackson.databind.ObjectMapper;
         "spring.activiti.cloud.services.notifications.graphql.ws.liveness.timeout=PT3S",
         "spring.activiti.cloud.services.notifications.graphql.ws.liveness.check-interval=PT0.2S",
         "spring.graphql.cors.allowed-origins=" +
-            ActivitiGraphQLWsNativeStarterIT.APP_ORIGINS +
+            ActivitiGraphQLWsNativeStarterIT.ALLOWED_ORIGINS +
             "," +
             ActivitiGraphQLWsNativeStarterIT.GRAPHQL_ONLY_ORIGIN,
         "cors.allowedOrigins=" +
-            ActivitiGraphQLWsNativeStarterIT.APP_ORIGINS +
+            ActivitiGraphQLWsNativeStarterIT.ALLOWED_ORIGINS +
             "," +
             ActivitiGraphQLWsNativeStarterIT.SECURITY_ONLY_ORIGIN,
     }
@@ -148,10 +149,11 @@ import tools.jackson.databind.ObjectMapper;
 class ActivitiGraphQLWsNativeStarterIT {
 
     static final String WS_GRAPHQL_URI = "/v2/ws/graphql";
-    static final String STUDIO_ORIGIN = "https://studio.example.com";
-    static final String ADMIN_ORIGIN = "https://admin.example.com";
-    static final String WORKSPACE_ORIGIN = "https://workspace.example.com";
-    static final String APP_ORIGINS = STUDIO_ORIGIN + "," + ADMIN_ORIGIN + "," + WORKSPACE_ORIGIN;
+    static final String FIRST_ALLOWED_ORIGIN = "https://app1.example.com";
+    static final String SECOND_ALLOWED_ORIGIN = "https://app2.example.com";
+    static final String THIRD_ALLOWED_ORIGIN = "https://app3.example.com";
+    static final String ALLOWED_ORIGINS =
+        FIRST_ALLOWED_ORIGIN + "," + SECOND_ALLOWED_ORIGIN + "," + THIRD_ALLOWED_ORIGIN;
     static final String GRAPHQL_ONLY_ORIGIN = "https://graphql-only.example.com";
     static final String SECURITY_ONLY_ORIGIN = "https://security-only.example.com";
     private static final String GRAPHQL_WS = "graphql-transport-ws";
@@ -298,8 +300,8 @@ class ActivitiGraphQLWsNativeStarterIT {
     @ValueSource(
         strings = {
             "https://evil.example.com",
-            "http://studio.example.com",
-            "https://studio.example.com:8443",
+            "http://app1.example.com",
+            "https://app1.example.com:8443",
             GRAPHQL_ONLY_ORIGIN,
             SECURITY_ONLY_ORIGIN,
         }
@@ -318,7 +320,7 @@ class ActivitiGraphQLWsNativeStarterIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { STUDIO_ORIGIN, ADMIN_ORIGIN, WORKSPACE_ORIGIN })
+    @ValueSource(strings = { FIRST_ALLOWED_ORIGIN, SECOND_ALLOWED_ORIGIN, THIRD_ALLOWED_ORIGIN })
     void should_acceptHandshake_when_originIsAllowed(String origin) {
         String ackMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionAck(null));
 
@@ -330,7 +332,7 @@ class ActivitiGraphQLWsNativeStarterIT {
         String ackMessage = objectMapper.writeValueAsString(GraphQlWebSocketMessage.connectionAck(null));
         CompletableFuture<String> firstMessage = new CompletableFuture<>();
 
-        WebSocket webSocket = java.net.http.HttpClient.newHttpClient()
+        WebSocket webSocket = newHttpClient()
             .newWebSocketBuilder()
             .subprotocols(GRAPHQL_WS)
             .buildAsync(
