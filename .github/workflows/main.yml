@@ -184,6 +184,8 @@ jobs:
           target-folder-upload-name: target-common
           m2-cache-exclusion-pattern: org/activiti
           uploaded-artifacts-retention-days: '1'
+          docker-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          docker-password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
       - name: Upload common module test reports
         if: always()
@@ -284,6 +286,8 @@ jobs:
       ref: ${{ needs.create-tag.outputs.ref }}
     secrets:
       BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
 
   slow-tests-report:
     runs-on: ubuntu-latest
