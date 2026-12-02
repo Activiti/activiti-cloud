@@ -146,6 +146,21 @@
         <artifactId>spring-mock-mvc</artifactId>
         <version>${rest-assured.version}</version>
       </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>json-path-gpath</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>json-path-jayway</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>xml-path-gpath</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
       <!-- Exclude android-json stub from jsonassert -->
       <dependency>
         <groupId>org.skyscreamer</groupId>
