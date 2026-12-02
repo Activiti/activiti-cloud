@@ -59,7 +59,7 @@ runs:
         restore-keys: |
           ${{ runner.os }}-node-
 
-    - uses: Alfresco/alfresco-build-tools/.github/actions/get-branch-name@16298278308f674c76542d61658da190e975e31c # v19.16.0
+    - uses: Alfresco/alfresco-build-tools/.github/actions/get-branch-name@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
 
     - name: Compute Report Portal Launch key
       id: compute-rp-launch-key
