@@ -18,7 +18,7 @@ runs:
   using: composite
   steps:
     - name: Authenticate with Cloudsmith
-      uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@v19.16.0
+      uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@v19.17.0
       with:
         oidc-namespace: ${{ inputs.cloudsmith-namespace }}
         verify-auth: "true"

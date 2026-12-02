@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.1
         with:
           aws-region: us-east-2
           role-to-assume: ${{ vars.ACTIVITI_EKS_ROLE_ARN }}
@@ -87,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Close downstream preview PRs for this source PR only
-        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@v19.16.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/github-close-orphaned-preview-prs@v19.17.0
         with:
           source-pr-number: ${{ github.event.pull_request.number }}
           source-pr-state: ${{ github.event.pull_request.state }}

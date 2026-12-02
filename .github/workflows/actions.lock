@@ -5,20 +5,20 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/_reusable-maven-build.yml':
         - 'actions/checkout@v7.0.1'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
         - 'alfresco/alfresco-build-tools@v19.20.0'
     '.github/workflows/_reusable-maven-test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
         - 'alfresco/alfresco-build-tools@v19.20.0'
     '.github/workflows/_reusable-playwright-tests.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.1.0'
         - 'actions/upload-artifact@v7.0.2'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
-        - 'aws-actions/configure-aws-credentials@v6.3.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
+        - 'aws-actions/configure-aws-credentials@v6.3.1'
         - 'azure/setup-helm@v5.1.0'
     '.github/workflows/actions-lock-verify.yml':
         - 'actions/checkout@v7.0.1'
@@ -27,34 +27,34 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-java@v6.3.0'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
-        - 'github/codeql-action@v4.39.4'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
+        - 'github/codeql-action@v4.39.5'
     '.github/workflows/create-github-prerelease.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
     '.github/workflows/dependency-graph-submission.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-java@v6.3.0'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
     '.github/workflows/main.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
         - 'actions/github-script@v9.0.0'
         - 'actions/upload-artifact@v7.0.2'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
         - 'alfresco/alfresco-build-tools@v19.20.0'
         - 'dorny/test-reporter@v3.2.0'
         - 'hyland/github-actions-ensure-sha-pinned-actions@v2.1.1'
     '.github/workflows/pr-closed.yaml':
         - 'actions/checkout@v7.0.1'
-        - 'alfresco/alfresco-build-tools@v19.16.0'
-        - 'aws-actions/configure-aws-credentials@v6.3.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
+        - 'aws-actions/configure-aws-credentials@v6.3.1'
     '.github/workflows/pr-label-from-branch.yml':
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
     '.github/workflows/pr-review-check.yml': []
     '.github/workflows/stale-pr-cleanup.yml': []
     '.github/workflows/supply-chain-pr-instructions.yml':
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
     '.github/workflows/supply-chain-review.lock.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
@@ -63,7 +63,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'github/gh-aw-actions@v1.2.2'
     '.github/workflows/versions-propagation-auto-merge.yml':
-        - 'alfresco/alfresco-build-tools@v19.16.0'
+        - 'alfresco/alfresco-build-tools@v19.17.0'
 dependencies:
     'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9':
         ref: 'v6.1.0'
@@ -150,9 +150,9 @@ dependencies:
         commit: 'sha1-a64327a7329c9939cf675e458452febe1894a70c'
         owner_id: 71494179
         repo_id: 511865960
-    'alfresco/alfresco-build-tools@v19.16.0':
-        ref: 'v19.16.0'
-        commit: 'sha1-16298278308f674c76542d61658da190e975e31c'
+    'alfresco/alfresco-build-tools@v19.17.0':
+        ref: 'v19.17.0'
+        commit: 'sha1-89f740b969c2bbea6e99ecb57a6a68b5eb3a4342'
         owner_id: 391127
         repo_id: 322607229
         uses:
@@ -164,9 +164,9 @@ dependencies:
             - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
             - 'advanced-security/maven-dependency-submission-action@a64327a7329c9939cf675e458452febe1894a70c'
             - 'astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2'
-            - 'cloudsmith-io/cloudsmith-cli-action@92b1383b22bbd36d804b858f273abcdf4d349f6b'
+            - 'cloudsmith-io/cloudsmith-cli-action@47384d5b769aec2c7dc513fafaa1c043d2993f40'
             - 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550'
-            - 'iarekylew00t/verified-bot-commit@1ee4374942e5c5f814e9b3121d766cbe45cea360'
+            - 'iarekylew00t/verified-bot-commit@3a1e72c2443cce5574f76a9b2bb36e355d667743'
             - 'peter-evans/create-or-update-comment@e8674b075228eee787fea43ef493e45ece1004c9'
             - 'peter-evans/find-comment@b30e6a3c0ed37e7c023ccd3f1db5c6c0b0c23aad'
     'alfresco/alfresco-build-tools@v19.20.0':
@@ -207,9 +207,9 @@ dependencies:
         commit: 'sha1-68559e99cc807c1eb7e9238fd43a15bba460eec2'
         owner_id: 115962839
         repo_id: 846733598
-    'aws-actions/configure-aws-credentials@v6.3.0':
-        ref: 'v6.3.0'
-        commit: 'sha1-e1253824e5c10ff9df46874f81ed3ec929e19cfd'
+    'aws-actions/configure-aws-credentials@v6.3.1':
+        ref: 'v6.3.1'
+        commit: 'sha1-45666896f5d8e0f10ae255413f3a4cdd03bdc8f5'
         owner_id: 57468012
         repo_id: 220391287
     'azure/setup-helm@v5.1.0':
@@ -217,9 +217,9 @@ dependencies:
         commit: 'sha1-2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
         owner_id: 6844498
         repo_id: 210310251
-    'cloudsmith-io/cloudsmith-cli-action@92b1383b22bbd36d804b858f273abcdf4d349f6b':
-        ref: 'v3.2.1'
-        commit: 'sha1-92b1383b22bbd36d804b858f273abcdf4d349f6b'
+    'cloudsmith-io/cloudsmith-cli-action@47384d5b769aec2c7dc513fafaa1c043d2993f40':
+        ref: 'v3.2.3'
+        commit: 'sha1-47384d5b769aec2c7dc513fafaa1c043d2993f40'
         owner_id: 7657912
         repo_id: 848282034
     'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550':
@@ -237,9 +237,9 @@ dependencies:
         commit: 'sha1-d1b5dff021aa968b288b02285a8bf47471c5928a'
         owner_id: 1588572
         repo_id: 300422142
-    'github/codeql-action@v4.39.4':
-        ref: 'v4.39.4'
-        commit: 'sha1-1bd86f2fdb4b86187fa4059f16f31a3202acc9ea'
+    'github/codeql-action@v4.39.5':
+        ref: 'v4.39.5'
+        commit: 'sha1-915412ff23e8b7659517e607487dbeae018f2934'
         owner_id: 9919
         repo_id: 259445878
     'github/gh-aw-actions@v1.2.2':
@@ -252,9 +252,9 @@ dependencies:
         commit: 'sha1-9f71a10c9852b115cfcb146ec2d8d09e2b89593f'
         owner_id: 78936072
         repo_id: 1076976697
-    'iarekylew00t/verified-bot-commit@1ee4374942e5c5f814e9b3121d766cbe45cea360':
-        ref: 'v2.3.6'
-        commit: 'sha1-1ee4374942e5c5f814e9b3121d766cbe45cea360'
+    'iarekylew00t/verified-bot-commit@3a1e72c2443cce5574f76a9b2bb36e355d667743':
+        ref: 'v2.3.7'
+        commit: 'sha1-3a1e72c2443cce5574f76a9b2bb36e355d667743'
         owner_id: 1072572
         repo_id: 851264189
     'iarekylew00t/verified-bot-commit@42a042b0407248f3c0acac00c389e729e3476e86':
