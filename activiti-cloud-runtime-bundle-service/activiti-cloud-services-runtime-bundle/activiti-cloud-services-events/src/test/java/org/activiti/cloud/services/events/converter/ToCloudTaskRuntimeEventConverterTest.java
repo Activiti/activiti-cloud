@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -58,33 +59,35 @@ import org.activiti.runtime.api.event.impl.TaskCompletedImpl;
 import org.activiti.runtime.api.event.impl.TaskCreatedEventImpl;
 import org.activiti.runtime.api.event.impl.TaskSuspendedImpl;
 import org.activiti.runtime.api.event.impl.TaskUpdatedEventImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ToCloudTaskRuntimeEventConverterTest {
 
-    @InjectMocks
     private ToCloudTaskRuntimeEventConverter converter;
 
     @Mock
     private RuntimeBundleInfoAppender runtimeBundleInfoAppender;
 
-    private final SecurityContextPrincipalProvider securityContextPrincipalProvider = mock(
-        SecurityContextPrincipalProvider.class
-    );
+    @Mock
+    private SecurityContextPrincipalProvider securityContextPrincipalProvider;
 
-    private final PrincipalIdentityProvider principalIdentityProvider = mock(PrincipalIdentityProvider.class);
+    @Mock
+    private PrincipalIdentityProvider principalIdentityProvider;
 
-    @Spy
-    private TaskAuditServiceInfoAppender taskAuditServiceInfoAppender = new TaskAuditServiceInfoAppender(
-        securityContextPrincipalProvider,
-        principalIdentityProvider
-    );
+    private TaskAuditServiceInfoAppender taskAuditServiceInfoAppender;
+
+    @BeforeEach
+    void setUp() {
+        taskAuditServiceInfoAppender = spy(
+            new TaskAuditServiceInfoAppender(securityContextPrincipalProvider, principalIdentityProvider)
+        );
+        converter = new ToCloudTaskRuntimeEventConverter(runtimeBundleInfoAppender, taskAuditServiceInfoAppender);
+    }
 
     private static final String USERNAME = "user1";
 
