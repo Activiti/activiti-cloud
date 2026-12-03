@@ -140,6 +140,9 @@ class QueryTaskAssignmentHistoryIT {
                     tuple("a", 100L, null, "user-1", "ASSIGNED", "Initial assignment")
                 );
             assertThat(response.getBody()).extracting(TaskAssignmentHistoryEntity::getActor).containsOnly("admin");
+            assertThat(response.getBody())
+                .extracting(TaskAssignmentHistoryEntity::getActorUsername)
+                .containsOnly("admin-user");
             assertThat(response.getBody()).extracting(TaskAssignmentHistoryEntity::getTaskId).containsOnly(taskId);
         });
 
@@ -163,6 +166,7 @@ class QueryTaskAssignmentHistoryIT {
                 .returns("automatic-user", TaskAssignmentHistoryEntity::getNewAssignee)
                 .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
                 .returns("service_user", TaskAssignmentHistoryEntity::getActor)
+                .returns(null, TaskAssignmentHistoryEntity::getActorUsername)
                 .returns(null, TaskAssignmentHistoryEntity::getReason);
         });
         queryConsumer.receive(List.of(assignment("later", 3L, taskId, "next-user", null, null)), Map.of());
@@ -307,6 +311,7 @@ class QueryTaskAssignmentHistoryIT {
     ) {
         CloudTaskAssignedEventImpl event = new CloudTaskAssignedEventImpl(id, timestamp, task(taskId, assignee));
         event.setActor("admin");
+        event.setActorUsername("admin-user");
         event.setAssignmentAction(action);
         event.setReason(reason);
         return event;

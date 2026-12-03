@@ -104,6 +104,7 @@ class TaskAssignedEventHandlerTest {
         givenExistingTask(Task.TaskStatus.ASSIGNED, "previous");
         CloudTaskAssignedEventImpl event = taskAssignedEvent("new");
         event.setActor("admin");
+        event.setActorUsername("admin-user");
         event.setReason("Workload");
         event.setAssignmentAction("CLAIMED");
 
@@ -115,6 +116,7 @@ class TaskAssignedEventHandlerTest {
             .returns(event.getId(), TaskAssignmentHistoryEntity::getId)
             .returns(TASK_ID, TaskAssignmentHistoryEntity::getTaskId)
             .returns("admin", TaskAssignmentHistoryEntity::getActor)
+            .returns("admin-user", TaskAssignmentHistoryEntity::getActorUsername)
             .returns("previous", TaskAssignmentHistoryEntity::getPreviousAssignee)
             .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
             .returns("CLAIMED", TaskAssignmentHistoryEntity::getAction)

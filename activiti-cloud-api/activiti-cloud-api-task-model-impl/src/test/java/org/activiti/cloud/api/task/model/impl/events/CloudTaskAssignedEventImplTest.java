@@ -72,4 +72,18 @@ class CloudTaskAssignedEventImplTest {
 
         assertThat(event).isEqualTo(other).hasSameHashCodeAs(other);
     }
+
+    @Test
+    void shouldIncludeActorUsernameInEqualityAndHashCode() {
+        TaskImpl task = new TaskImpl();
+        task.setId("task-id");
+        CloudTaskAssignedEventImpl event = new CloudTaskAssignedEventImpl("event-id", 100L, task);
+        CloudTaskAssignedEventImpl other = new CloudTaskAssignedEventImpl("event-id", 100L, task);
+        CloudTaskAssignedEventImpl different = new CloudTaskAssignedEventImpl("event-id", 100L, task);
+        event.setActorUsername("testadmin");
+        other.setActorUsername("testadmin");
+        different.setActorUsername("another-admin");
+
+        assertThat(event).isEqualTo(other).hasSameHashCodeAs(other).isNotEqualTo(different);
+    }
 }

@@ -111,6 +111,7 @@ public class TaskCreatedEventHandlerTest {
         task.setAssignee("automatic-assignee");
         CloudTaskCreatedEventImpl event = new CloudTaskCreatedEventImpl(task);
         event.setActor("service_user");
+        event.setActorUsername("service-account");
         when(entityManagerFinder.findProcessInstanceWithTasks(task.getProcessInstanceId())).thenReturn(
             Optional.of(buildProcessInstanceEntity())
         );
@@ -126,6 +127,7 @@ public class TaskCreatedEventHandlerTest {
             .returns("automatic-assignee", TaskAssignmentHistoryEntity::getNewAssignee)
             .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
             .returns("service_user", TaskAssignmentHistoryEntity::getActor)
+            .returns("service-account", TaskAssignmentHistoryEntity::getActorUsername)
             .returns(event.getTimestamp(), TaskAssignmentHistoryEntity::getTimestamp)
             .returns(null, TaskAssignmentHistoryEntity::getReason);
     }

@@ -65,6 +65,7 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
                 event.getTimestamp()
             );
             history.setReason(taskAssignedEvent.getReason());
+            history.setActorUsername(taskAssignedEvent.getActorUsername());
             entityManager.persist(history);
         }
         queryTaskEntity.setAssignee(assignee);

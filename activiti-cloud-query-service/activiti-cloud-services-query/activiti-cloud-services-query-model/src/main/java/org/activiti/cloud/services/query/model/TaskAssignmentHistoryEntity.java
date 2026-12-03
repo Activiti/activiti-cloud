@@ -38,6 +38,9 @@ public class TaskAssignmentHistoryEntity {
 
     private String actor;
 
+    @Column(name = "actor_username")
+    private String actorUsername;
+
     @Column(name = "previous_assignee")
     private String previousAssignee;
 
@@ -83,6 +86,14 @@ public class TaskAssignmentHistoryEntity {
 
     public String getActor() {
         return actor;
+    }
+
+    public String getActorUsername() {
+        return actorUsername;
+    }
+
+    public void setActorUsername(String actorUsername) {
+        this.actorUsername = actorUsername;
     }
 
     public String getPreviousAssignee() {

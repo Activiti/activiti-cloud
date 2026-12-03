@@ -81,17 +81,17 @@ public class TaskCreatedEventHandler implements QueryEventHandler {
                     !assignee.isEmpty() &&
                     entityManager.find(TaskAssignmentHistoryEntity.class, event.getId()) == null
                 ) {
-                    entityManager.persist(
-                        new TaskAssignmentHistoryEntity(
-                            event.getId(),
-                            taskId,
-                            event.getActor(),
-                            null,
-                            assignee,
-                            "ASSIGNED",
-                            event.getTimestamp()
-                        )
+                    TaskAssignmentHistoryEntity history = new TaskAssignmentHistoryEntity(
+                        event.getId(),
+                        taskId,
+                        event.getActor(),
+                        null,
+                        assignee,
+                        "ASSIGNED",
+                        event.getTimestamp()
                     );
+                    history.setActorUsername(taskCreatedEvent.getActorUsername());
+                    entityManager.persist(history);
                 }
             }
         );

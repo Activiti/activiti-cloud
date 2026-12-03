@@ -613,6 +613,7 @@ public class TasksIT {
             .doesNotContainNull()
             .doesNotContain("service_user")
             .containsOnly(events.getFirst().getActor());
+        assertThat(events).extracting(CloudTaskAssignedEvent::getActorUsername).containsOnly("testadmin");
     }
 
     @Test

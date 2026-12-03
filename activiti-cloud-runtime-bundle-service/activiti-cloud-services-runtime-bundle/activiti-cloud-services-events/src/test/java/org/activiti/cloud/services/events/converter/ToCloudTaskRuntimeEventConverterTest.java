@@ -27,6 +27,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.activiti.api.runtime.shared.security.PrincipalIdentityProvider;
 import org.activiti.api.runtime.shared.security.SecurityContextPrincipalProvider;
 import org.activiti.api.task.model.impl.TaskCandidateGroupImpl;
 import org.activiti.api.task.model.impl.TaskCandidateUserImpl;
@@ -77,9 +78,12 @@ class ToCloudTaskRuntimeEventConverterTest {
         SecurityContextPrincipalProvider.class
     );
 
+    private final PrincipalIdentityProvider principalIdentityProvider = mock(PrincipalIdentityProvider.class);
+
     @Spy
     private TaskAuditServiceInfoAppender taskAuditServiceInfoAppender = new TaskAuditServiceInfoAppender(
-        securityContextPrincipalProvider
+        securityContextPrincipalProvider,
+        principalIdentityProvider
     );
 
     private static final String USERNAME = "user1";
@@ -134,7 +138,8 @@ class ToCloudTaskRuntimeEventConverterTest {
             .returns("10", e -> e.getEntity().getId())
             .returns("myProcessDef", e -> e.getEntity().getProcessDefinitionId())
             .returns("myProcessDef", e -> e.getProcessDefinitionId())
-            .returns("service_user", e -> e.getActor());
+            .returns("service_user", e -> e.getActor())
+            .returns(null, CloudTaskCreatedEvent::getActorUsername);
 
         verify(this.runtimeBundleInfoAppender).appendRuntimeBundleInfoTo(any(CloudRuntimeEventImpl.class));
         verify(this.taskAuditServiceInfoAppender, never()).appendAuditServiceInfoTo(
@@ -241,7 +246,9 @@ class ToCloudTaskRuntimeEventConverterTest {
 
     @Test
     void shouldIncludeRequestMetadataAndActorInAssignmentEvents() {
-        when(securityContextPrincipalProvider.getCurrentPrincipal()).thenReturn(Optional.of(() -> USERNAME_GUID));
+        Principal principal = () -> USERNAME_GUID;
+        when(securityContextPrincipalProvider.getCurrentPrincipal()).thenReturn(Optional.of(principal));
+        when(principalIdentityProvider.getUserId(principal)).thenReturn(USERNAME);
         TaskImpl task = new TaskImpl();
         task.setId("task-id");
         task.setAssignee(USERNAME);
@@ -256,7 +263,8 @@ class ToCloudTaskRuntimeEventConverterTest {
         assertThat(event)
             .returns("Workload", CloudTaskAssignedEvent::getReason)
             .returns("CLAIMED", CloudTaskAssignedEvent::getAssignmentAction)
-            .returns(USERNAME_GUID, CloudTaskAssignedEvent::getActor);
+            .returns(USERNAME_GUID, CloudTaskAssignedEvent::getActor)
+            .returns(USERNAME, CloudTaskAssignedEvent::getActorUsername);
         assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
     }
 

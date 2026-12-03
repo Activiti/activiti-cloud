@@ -172,6 +172,7 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
                 "ID",
                 "TASK_ID",
                 "ACTOR",
+                "ACTOR_USERNAME",
                 "PREVIOUS_ASSIGNEE",
                 "NEW_ASSIGNEE",
                 "ACTION",

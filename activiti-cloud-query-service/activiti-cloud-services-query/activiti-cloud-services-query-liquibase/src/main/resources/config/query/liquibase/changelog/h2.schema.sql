@@ -370,6 +370,7 @@ CREATE TABLE task_assignment_history (
     id                VARCHAR(255) NOT NULL,
     task_id           VARCHAR(255) NOT NULL,
     actor             VARCHAR(255),
+    actor_username    VARCHAR(255),
     previous_assignee VARCHAR(255),
     new_assignee      VARCHAR(255),
     action            VARCHAR(32) NOT NULL,

@@ -2,6 +2,7 @@ CREATE TABLE task_assignment_history (
     id                VARCHAR2(255 CHAR) NOT NULL,
     task_id           VARCHAR2(255 CHAR) NOT NULL,
     actor             VARCHAR2(255 CHAR),
+    actor_username    VARCHAR2(255 CHAR),
     previous_assignee VARCHAR2(255 CHAR),
     new_assignee      VARCHAR2(255 CHAR),
     action            VARCHAR2(32 CHAR) NOT NULL,

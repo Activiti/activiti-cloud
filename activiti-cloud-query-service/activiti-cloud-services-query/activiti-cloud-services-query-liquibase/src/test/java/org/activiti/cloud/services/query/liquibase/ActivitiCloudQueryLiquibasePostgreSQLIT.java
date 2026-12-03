@@ -143,6 +143,12 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
                 String.class
             )
         ).contains("(task_id, \"timestamp\" DESC, id DESC)");
+        assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'task_assignment_history' AND column_name = 'actor_username'",
+                Integer.class
+            )
+        ).isEqualTo(255);
 
         jdbcTemplate.update(
             "INSERT INTO task_assignment_history (id, task_id, action, timestamp, reason) VALUES (?, ?, ?, ?, ?)",

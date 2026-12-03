@@ -7698,6 +7698,9 @@
           "actor" : {
             "type" : "string"
           },
+          "actorUsername" : {
+            "type" : "string"
+          },
           "previousAssignee" : {
             "type" : "string"
           },
