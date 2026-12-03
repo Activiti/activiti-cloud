@@ -16,14 +16,15 @@
 package org.springframework.integration.dispatcher;
 
 import java.util.Set;
-import org.jspecify.annotations.NonNull;
 import org.springframework.messaging.MessageHandler;
+import org.springframework.util.Assert;
 
 public final class UnicastingDispatcherAccessor {
 
     private UnicastingDispatcherAccessor() {}
 
-    public static Set<MessageHandler> getHandlers(@NonNull UnicastingDispatcher dispatcher) {
+    public static Set<MessageHandler> getHandlers(UnicastingDispatcher dispatcher) {
+        Assert.notNull(dispatcher, "dispatcher must not be null");
         return dispatcher.getHandlers();
     }
 }
