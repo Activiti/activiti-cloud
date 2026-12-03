@@ -139,6 +139,7 @@ class OutboxAutoConfigurationIT {
         assertThat(outboxProperties.getCircuitBreakerThreshold()).isEqualTo(3);
         assertThat(outboxProperties.getPollerActivePeriod()).isEqualTo(Duration.ofMillis(10));
         assertThat(outboxProperties.getPollerIdlePeriod()).isEqualTo(Duration.ofMillis(100));
+        assertThat(outboxProperties.getPollerReceiveTimeout()).isEqualTo(Duration.ofMillis(1000));
         assertThat(outboxProperties.getReconcilePeriod()).isEqualTo(Duration.ofSeconds(1));
         assertThat(outboxProperties.getExcludes()).isNotEmpty();
         assertThat(outboxProperties.getHeadersToRemove()).containsOnly(
@@ -185,10 +186,15 @@ class OutboxAutoConfigurationIT {
         DirectFieldAccessor accessor = new DirectFieldAccessor(endpoint);
 
         assertThat(endpoint.getMaxMessagesPerPoll()).isEqualTo(1L);
-        assertThat(accessor.getPropertyValue("receiveTimeout")).isEqualTo(0L);
+        assertThat(accessor.getPropertyValue("receiveTimeout")).isEqualTo(
+            outboxProperties.getPollerReceiveTimeout().toMillis()
+        );
 
-        assertThat(accessor.getPropertyValue("trigger")).isInstanceOfSatisfying(DynamicPeriodicTrigger.class, trigger ->
-            assertThat(trigger.getDuration()).isEqualTo(outboxProperties.getPollerIdlePeriod())
+        await().untilAsserted(() ->
+            assertThat(accessor.getPropertyValue("trigger")).isInstanceOfSatisfying(
+                DynamicPeriodicTrigger.class,
+                trigger -> assertThat(trigger.getDuration()).isEqualTo(outboxProperties.getPollerIdlePeriod())
+            )
         );
 
         List<Advice> adviceChain = (List<Advice>) accessor.getPropertyValue("adviceChain");
