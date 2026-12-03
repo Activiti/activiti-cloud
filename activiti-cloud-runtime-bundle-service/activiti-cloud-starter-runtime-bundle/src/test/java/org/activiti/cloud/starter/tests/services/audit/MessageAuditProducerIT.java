@@ -28,7 +28,6 @@ import static org.awaitility.Awaitility.await;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.activiti.api.process.model.BPMNMessage;
 import org.activiti.api.process.model.MessageSubscription;
 import org.activiti.api.process.model.builders.StartProcessPayloadBuilder;
@@ -40,6 +39,7 @@ import org.activiti.cloud.api.process.model.events.CloudMessageSubscriptionCance
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.starter.tests.helper.MessageRestTemplate;
 import org.activiti.cloud.starter.tests.helper.ProcessInstanceRestTemplate;
+import org.apache.groovy.util.Maps;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -281,7 +281,7 @@ public class MessageAuditProducerIT {
                         "auditThrowEndMessage",
                         "invoiceId",
                         processInstance.getBusinessKey(),
-                        Map.of(
+                        Maps.of(
                             "correlationKey",
                             "correlationId",
                             "customerKey",
