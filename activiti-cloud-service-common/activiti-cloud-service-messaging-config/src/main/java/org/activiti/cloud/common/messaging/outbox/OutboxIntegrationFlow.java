@@ -18,7 +18,6 @@ package org.activiti.cloud.common.messaging.outbox;
 import static org.activiti.cloud.common.messaging.outbox.OutboxChannelInterceptorFactory.OUTBOX_ROLE;
 import static org.springframework.messaging.MessageHeaders.ERROR_CHANNEL;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.locks.Lock;
 import org.jspecify.annotations.NonNull;
@@ -85,7 +84,7 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
                     .poller(
                         Pollers.trigger(dynamicPeriodicTrigger)
                             .maxMessagesPerPoll(1)
-                            .receiveTimeout(Duration.ZERO.toMillis())
+                            .receiveTimeout(outboxProperties.getPollerReceiveTimeout().toMillis())
                             .errorChannel(ERROR_CHANNEL)
                             .advice(
                                 pollCircuitBreakerAdvice(),

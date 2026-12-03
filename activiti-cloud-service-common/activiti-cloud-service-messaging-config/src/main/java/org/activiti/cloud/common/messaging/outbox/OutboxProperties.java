@@ -92,6 +92,12 @@ public class OutboxProperties {
     @NotNull
     private Integer circuitBreakerThreshold = 3;
 
+    /**
+     * Poller cycle receive timeout.  Default is 1000ms
+     */
+    @NotNull
+    private Duration pollerReceiveTimeout = Duration.ofMillis(1000);
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -172,6 +178,14 @@ public class OutboxProperties {
         this.circuitBreakerThreshold = circuitBreakerThreshold;
     }
 
+    public Duration getPollerReceiveTimeout() {
+        return pollerReceiveTimeout;
+    }
+
+    public void setPollerReceiveTimeout(Duration pollerReceiveTimeout) {
+        this.pollerReceiveTimeout = pollerReceiveTimeout;
+    }
+
     @Override
     public String toString() {
         final StringBuffer sb = new StringBuffer("OutboxProperties{");
@@ -184,9 +198,10 @@ public class OutboxProperties {
         sb.append(", headersToRemove=").append(
             headersToRemove == null ? "null" : Arrays.asList(headersToRemove).toString()
         );
-        sb.append(", exceptions=").append(retryableExceptions);
+        sb.append(", retryableExceptions=").append(retryableExceptions);
         sb.append(", circuitBreakerOpenPeriod=").append(circuitBreakerOpenPeriod);
         sb.append(", circuitBreakerThreshold=").append(circuitBreakerThreshold);
+        sb.append(", pollerReceiveTimeout=").append(pollerReceiveTimeout);
         sb.append('}');
         return sb.toString();
     }
