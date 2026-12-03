@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.liquibase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -129,5 +130,24 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
         );
 
         assertThat(covering).hasSize(7);
+    }
+
+    @Test
+    void should_storeTaskCleanupTimestampWithTimezone() {
+        String taskId = "task-cleanup-timestamp";
+        jdbcTemplate.update("insert into task (id, priority) values (?, 0)", taskId);
+        assertThat(
+            jdbcTemplate.queryForMap("select last_variable_cleanup from task where id = ?", taskId)
+        ).containsEntry("last_variable_cleanup", null);
+        OffsetDateTime cleanupTime = OffsetDateTime.parse("2026-12-02T11:30:00.123456+02:00");
+
+        jdbcTemplate.update("update task set last_variable_cleanup = ? where id = ?", cleanupTime, taskId);
+
+        OffsetDateTime stored = jdbcTemplate.queryForObject(
+            "select last_variable_cleanup from task where id = ?",
+            (result, _) -> result.getObject(1, OffsetDateTime.class),
+            taskId
+        );
+        assertThat(stored.toInstant()).isEqualTo(cleanupTime.toInstant());
     }
 }

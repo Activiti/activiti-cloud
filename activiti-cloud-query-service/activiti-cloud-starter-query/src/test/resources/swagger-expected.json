@@ -582,6 +582,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "assignee",
           "in" : "query",
           "schema" : {
@@ -930,6 +937,13 @@
             "type" : "string"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "assignee",
           "in" : "query",
           "schema" : {
@@ -1243,6 +1257,13 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "name" : "assignee",
@@ -1825,6 +1846,13 @@
             "format" : "date-time"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "suspendedDate",
           "in" : "query",
           "schema" : {
@@ -2116,6 +2144,13 @@
             "format" : "date-time"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "suspendedDate",
           "in" : "query",
           "schema" : {
@@ -2384,6 +2419,13 @@
           }
         }, {
           "name" : "completedDate",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
           "in" : "query",
           "schema" : {
             "type" : "string",
@@ -2918,6 +2960,13 @@
           "in" : "query",
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }, {
           "name" : "assignee",
@@ -3660,6 +3709,13 @@
             "format" : "date-time"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "suspendedDate",
           "in" : "query",
           "schema" : {
@@ -4264,6 +4320,13 @@
           }
         }, {
           "name" : "completedDate",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
           "in" : "query",
           "schema" : {
             "type" : "string",
@@ -6029,6 +6092,13 @@
             "format" : "date-time"
           }
         }, {
+          "name" : "lastVariableCleanup",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
           "name" : "suspendedDate",
           "in" : "query",
           "schema" : {
@@ -6868,6 +6938,13 @@
           }
         }, {
           "name" : "completedDate",
+          "in" : "query",
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "lastVariableCleanup",
           "in" : "query",
           "schema" : {
             "type" : "string",
@@ -7903,6 +7980,10 @@
       "QueryCloudTask_ProcessVariables" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -8439,6 +8520,10 @@
       "QueryCloudTask" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -8962,6 +9047,10 @@
       "QueryCloudTask_General" : {
         "type" : "object",
         "properties" : {
+        "lastVariableCleanup" : {
+          "type" : "string",
+          "format" : "date-time"
+        },
           "permissions" : {
             "type" : "array",
             "items" : {

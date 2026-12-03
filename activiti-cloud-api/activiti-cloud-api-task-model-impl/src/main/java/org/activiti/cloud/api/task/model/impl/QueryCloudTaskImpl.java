@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.api.task.model.impl;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.activiti.cloud.api.model.shared.CloudVariableInstance;
@@ -26,6 +27,8 @@ public class QueryCloudTaskImpl extends CloudTaskImpl implements QueryCloudTask 
     public String processDefinitionName;
     public List<TaskPermissions> permissions;
     public Set<? extends CloudVariableInstance> processVariables;
+    private Instant lastVariableCleanup;
+
     private String rootProcessInstanceId;
 
     public QueryCloudTaskImpl() {}
@@ -61,5 +64,14 @@ public class QueryCloudTaskImpl extends CloudTaskImpl implements QueryCloudTask 
 
     public void setRootProcessInstanceId(String rootProcessInstanceId) {
         this.rootProcessInstanceId = rootProcessInstanceId;
+    }
+
+    @Override
+    public Instant getLastVariableCleanup() {
+        return lastVariableCleanup;
+    }
+
+    public void setLastVariableCleanup(Instant lastVariableCleanup) {
+        this.lastVariableCleanup = lastVariableCleanup;
     }
 }
