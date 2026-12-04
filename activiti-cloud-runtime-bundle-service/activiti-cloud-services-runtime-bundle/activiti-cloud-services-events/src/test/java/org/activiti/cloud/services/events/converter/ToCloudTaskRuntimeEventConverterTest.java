@@ -16,14 +16,19 @@
 package org.activiti.cloud.services.events.converter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import org.activiti.api.runtime.shared.security.PrincipalIdentityProvider;
 import org.activiti.api.runtime.shared.security.SecurityContextPrincipalProvider;
 import org.activiti.api.task.model.impl.TaskCandidateGroupImpl;
 import org.activiti.api.task.model.impl.TaskCandidateUserImpl;
@@ -42,6 +47,7 @@ import org.activiti.cloud.api.task.model.events.CloudTaskCreatedEvent;
 import org.activiti.cloud.api.task.model.events.CloudTaskSuspendedEvent;
 import org.activiti.cloud.api.task.model.events.CloudTaskUpdatedEvent;
 import org.activiti.cloud.api.task.model.impl.events.CloudTaskCompletedEventImpl;
+import org.activiti.cloud.services.events.assignment.TaskAssignmentHistoryContext;
 import org.activiti.runtime.api.event.impl.TaskActivatedImpl;
 import org.activiti.runtime.api.event.impl.TaskAssignedEventImpl;
 import org.activiti.runtime.api.event.impl.TaskCancelledImpl;
@@ -53,30 +59,35 @@ import org.activiti.runtime.api.event.impl.TaskCompletedImpl;
 import org.activiti.runtime.api.event.impl.TaskCreatedEventImpl;
 import org.activiti.runtime.api.event.impl.TaskSuspendedImpl;
 import org.activiti.runtime.api.event.impl.TaskUpdatedEventImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class ToCloudTaskRuntimeEventConverterTest {
 
-    @InjectMocks
     private ToCloudTaskRuntimeEventConverter converter;
 
     @Mock
     private RuntimeBundleInfoAppender runtimeBundleInfoAppender;
 
-    private final SecurityContextPrincipalProvider securityContextPrincipalProvider = mock(
-        SecurityContextPrincipalProvider.class
-    );
+    @Mock
+    private SecurityContextPrincipalProvider securityContextPrincipalProvider;
 
-    @Spy
-    private TaskAuditServiceInfoAppender taskAuditServiceInfoAppender = new TaskAuditServiceInfoAppender(
-        securityContextPrincipalProvider
-    );
+    @Mock
+    private PrincipalIdentityProvider principalIdentityProvider;
+
+    private TaskAuditServiceInfoAppender taskAuditServiceInfoAppender;
+
+    @BeforeEach
+    void setUp() {
+        taskAuditServiceInfoAppender = spy(
+            new TaskAuditServiceInfoAppender(securityContextPrincipalProvider, principalIdentityProvider)
+        );
+        converter = new ToCloudTaskRuntimeEventConverter(runtimeBundleInfoAppender, taskAuditServiceInfoAppender);
+    }
 
     private static final String USERNAME = "user1";
 
@@ -130,7 +141,8 @@ class ToCloudTaskRuntimeEventConverterTest {
             .returns("10", e -> e.getEntity().getId())
             .returns("myProcessDef", e -> e.getEntity().getProcessDefinitionId())
             .returns("myProcessDef", e -> e.getProcessDefinitionId())
-            .returns("service_user", e -> e.getActor());
+            .returns("service_user", e -> e.getActor())
+            .returns(null, CloudTaskCreatedEvent::getActorUsername);
 
         verify(this.runtimeBundleInfoAppender).appendRuntimeBundleInfoTo(any(CloudRuntimeEventImpl.class));
         verify(this.taskAuditServiceInfoAppender, never()).appendAuditServiceInfoTo(
@@ -233,6 +245,84 @@ class ToCloudTaskRuntimeEventConverterTest {
             .returns("11", e -> e.getEntity().getId())
             .returns("myProcessDef", CloudTaskAssignedEvent::getProcessDefinitionId);
         verify(this.runtimeBundleInfoAppender).appendRuntimeBundleInfoTo(any(CloudRuntimeEventImpl.class));
+    }
+
+    @Test
+    void shouldIncludeRequestMetadataAndActorInAssignmentEvents() {
+        Principal principal = () -> USERNAME_GUID;
+        when(securityContextPrincipalProvider.getCurrentPrincipal()).thenReturn(Optional.of(principal));
+        when(principalIdentityProvider.getUserId(principal)).thenReturn(USERNAME);
+        TaskImpl task = new TaskImpl();
+        task.setId("task-id");
+        task.setAssignee(USERNAME);
+
+        CloudTaskAssignedEvent event = TaskAssignmentHistoryContext.withChange(
+            "CLAIMED",
+            "Workload",
+            Set.of(task.getId()),
+            () -> converter.from(new TaskAssignedEventImpl(task))
+        );
+
+        assertThat(event)
+            .returns("Workload", CloudTaskAssignedEvent::getReason)
+            .returns("CLAIMED", CloudTaskAssignedEvent::getAssignmentAction)
+            .returns(USERNAME_GUID, CloudTaskAssignedEvent::getActor)
+            .returns(USERNAME, CloudTaskAssignedEvent::getActorUsername);
+        assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
+    }
+
+    @Test
+    void shouldNotApplyRequestMetadataToOtherTasks() {
+        TaskImpl task = new TaskImpl();
+        task.setId("other-task");
+
+        CloudTaskAssignedEvent event = TaskAssignmentHistoryContext.withChange(
+            "CLAIMED",
+            "Workload",
+            Set.of("requested-task"),
+            () -> converter.from(new TaskAssignedEventImpl(task))
+        );
+
+        assertThat(event.getReason()).isNull();
+        assertThat(event.getAssignmentAction()).isNull();
+        assertThat(event.getActor()).isEqualTo("service_user");
+    }
+
+    @Test
+    void shouldClearRequestMetadataWhenAnOperationFails() {
+        Set<String> taskIds = Set.of("task");
+        assertThatThrownBy(() ->
+            TaskAssignmentHistoryContext.withChange("CLAIMED", "Workload", taskIds, () -> {
+                throw new IllegalStateException("Assignment failed");
+            })
+        ).isInstanceOf(IllegalStateException.class);
+
+        assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
+    }
+
+    @Test
+    void shouldCarryTheSameReasonForEachTaskInABulkAssignment() {
+        TaskImpl first = new TaskImpl();
+        first.setId("first");
+        TaskImpl second = new TaskImpl();
+        second.setId("second");
+
+        List<CloudTaskAssignedEvent> events = TaskAssignmentHistoryContext.withChange(
+            "ASSIGNED",
+            "Team workload",
+            Set.of(first.getId(), second.getId()),
+            () ->
+                List.of(
+                    converter.from(new TaskAssignedEventImpl(first)),
+                    converter.from(new TaskAssignedEventImpl(second))
+                )
+        );
+
+        assertThat(events)
+            .extracting(CloudTaskAssignedEvent::getReason)
+            .containsExactly("Team workload", "Team workload");
+        assertThat(events).extracting(CloudTaskAssignedEvent::getAssignmentAction).containsOnly("ASSIGNED");
+        assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
     }
 
     @Test
