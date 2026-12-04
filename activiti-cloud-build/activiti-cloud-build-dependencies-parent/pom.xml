@@ -18,7 +18,7 @@
     <netty.version>4.2.21.Final</netty.version>
     <jackson.version>3.1.7</jackson.version>
     <jackson2.version>2.23.0</jackson2.version>
-    <rest-assured.version>6.0.0</rest-assured.version>
+    <rest-assured.version>7.0.0</rest-assured.version>
     <!-- AAE-43864 temporary update for security issue -->
     <plexus-utils.version>4.1.0</plexus-utils.version>
     <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
@@ -145,6 +145,21 @@
       <dependency>
         <groupId>io.rest-assured</groupId>
         <artifactId>spring-mock-mvc</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>json-path-gpath</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>json-path-jayway</artifactId>
+        <version>${rest-assured.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.rest-assured</groupId>
+        <artifactId>xml-path-gpath</artifactId>
         <version>${rest-assured.version}</version>
       </dependency>
       <!-- Exclude android-json stub from jsonassert -->
