@@ -104,12 +104,20 @@ public class TaskAssignmentHistoryEntity {
         return newAssignee;
     }
 
+    public void setNewAssignee(String newAssignee) {
+        this.newAssignee = newAssignee;
+    }
+
     public String getAction() {
         return action;
     }
 
     public Long getTimestamp() {
         return timestamp;
+    }
+
+    public void setTimestamp(Long timestamp) {
+        this.timestamp = timestamp;
     }
 
     public String getReason() {

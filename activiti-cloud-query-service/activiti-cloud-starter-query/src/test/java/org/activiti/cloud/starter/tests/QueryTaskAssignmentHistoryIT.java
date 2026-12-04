@@ -191,6 +191,42 @@ class QueryTaskAssignmentHistoryIT {
     }
 
     @Test
+    void shouldRecordASingleEntryWhenAReassignmentIsExecutedAsReleaseAndClaim() {
+        String taskId = createTask("ddo-test-user");
+        CloudTaskAssignedEventImpl release = assignment("reassign-release", 715L, taskId, null, "ASSIGNED", "Handover");
+        CloudTaskAssignedEventImpl claim = assignment(
+            "reassign-claim",
+            728L,
+            taskId,
+            "new-user",
+            "ASSIGNED",
+            "Handover"
+        );
+        producer.send(release);
+        producer.send(claim);
+
+        await().untilAsserted(() ->
+            assertThat(history(taskId).getBody())
+                .extracting(
+                    TaskAssignmentHistoryEntity::getId,
+                    TaskAssignmentHistoryEntity::getTimestamp,
+                    TaskAssignmentHistoryEntity::getPreviousAssignee,
+                    TaskAssignmentHistoryEntity::getNewAssignee,
+                    TaskAssignmentHistoryEntity::getAction,
+                    TaskAssignmentHistoryEntity::getReason
+                )
+                .containsExactly(
+                    tuple("reassign-release", 728L, "ddo-test-user", "new-user", "ASSIGNED", "Handover"),
+                    tuple("created-" + taskId, 1L, null, "ddo-test-user", "ASSIGNED", null)
+                )
+        );
+
+        queryConsumer.receive(List.of(release, claim), Map.of());
+        assertThat(historyRepository.findByTaskIdOrderByTimestampDescIdDesc(taskId)).hasSize(2);
+        assertThat(taskRepository.findById(taskId).orElseThrow().getAssignee()).isEqualTo("new-user");
+    }
+
+    @Test
     void shouldReturnEmptyHistoryForUnassignedTaskAndNotFoundForUnknownTask() {
         assertThat(history(createTask(null)).getBody()).isEmpty();
         assertThat(historyStatus("missing-task")).isEqualTo(HttpStatus.NOT_FOUND);

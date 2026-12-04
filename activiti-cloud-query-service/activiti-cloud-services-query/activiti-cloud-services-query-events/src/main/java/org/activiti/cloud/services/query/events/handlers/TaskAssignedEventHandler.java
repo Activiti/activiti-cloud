@@ -30,6 +30,11 @@ import org.activiti.cloud.services.query.model.TaskEntity;
 
 public class TaskAssignedEventHandler implements QueryEventHandler {
 
+    private static final String ASSIGNED = "ASSIGNED";
+
+    private static final String LATEST_HISTORY_QUERY =
+        "select h from TaskAssignmentHistory h where h.taskId = :taskId order by h.timestamp desc, h.id desc";
+
     private final EntityManager entityManager;
 
     public TaskAssignedEventHandler(EntityManager entityManager) {
@@ -50,10 +55,13 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
         String assignee = eventTask.getAssignee();
         entityManager.persist(new TaskAssignmentEventReceiptEntity(event.getId(), eventTask.getId()));
         String previousAssignee = queryTaskEntity.getAssignee();
-        if (!Objects.equals(previousAssignee, assignee)) {
+        if (
+            !Objects.equals(previousAssignee, assignee) &&
+            !completePendingReassignment(taskAssignedEvent, previousAssignee, assignee)
+        ) {
             String action = taskAssignedEvent.getAssignmentAction();
             if (action == null) {
-                action = assignee == null || assignee.isEmpty() ? "RELEASED" : "ASSIGNED";
+                action = assignee == null || assignee.isEmpty() ? "RELEASED" : ASSIGNED;
             }
             TaskAssignmentHistoryEntity history = new TaskAssignmentHistoryEntity(
                 event.getId(),
@@ -84,6 +92,43 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
         queryTaskEntity.setClaimedDate(eventTask.getClaimedDate());
 
         entityManager.persist(queryTaskEntity);
+    }
+
+    // A non-admin reassignment is executed by the engine as release + claim, producing two events with the
+    // ASSIGNED action. The release is recorded with an empty new assignee and completed here by the claim.
+    private boolean completePendingReassignment(
+        CloudTaskAssignedEvent event,
+        String previousAssignee,
+        String assignee
+    ) {
+        if (
+            !ASSIGNED.equals(event.getAssignmentAction()) ||
+            (previousAssignee != null && !previousAssignee.isEmpty()) ||
+            assignee == null ||
+            assignee.isEmpty()
+        ) {
+            return false;
+        }
+        Optional<TaskAssignmentHistoryEntity> pending = entityManager
+            .createQuery(LATEST_HISTORY_QUERY, TaskAssignmentHistoryEntity.class)
+            .setParameter("taskId", event.getEntity().getId())
+            .setMaxResults(1)
+            .getResultStream()
+            .findFirst()
+            .filter(
+                latest ->
+                    ASSIGNED.equals(latest.getAction()) &&
+                    latest.getNewAssignee() == null &&
+                    Objects.equals(latest.getActor(), event.getActor())
+            );
+        pending.ifPresent(history -> {
+            history.setNewAssignee(assignee);
+            history.setTimestamp(event.getTimestamp());
+            if (history.getReason() == null) {
+                history.setReason(event.getReason());
+            }
+        });
+        return pending.isPresent();
     }
 
     @Override

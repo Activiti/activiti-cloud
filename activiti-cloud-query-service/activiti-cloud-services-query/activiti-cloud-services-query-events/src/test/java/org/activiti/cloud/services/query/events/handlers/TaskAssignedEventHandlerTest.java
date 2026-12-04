@@ -19,11 +19,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
+import java.util.stream.Stream;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.events.TaskRuntimeEvent;
 import org.activiti.api.task.model.impl.TaskImpl;
@@ -158,6 +161,74 @@ class TaskAssignedEventHandlerTest {
             .returns("RELEASED", TaskAssignmentHistoryEntity::getAction)
             .returns(null, TaskAssignmentHistoryEntity::getNewAssignee)
             .returns(null, TaskAssignmentHistoryEntity::getReason);
+    }
+
+    @Test
+    void handleShouldCompleteAPendingReleaseAndClaimReassignmentWithASingleEntry() {
+        givenExistingTask(Task.TaskStatus.CREATED, null);
+        TaskAssignmentHistoryEntity pending = new TaskAssignmentHistoryEntity(
+            "release-event",
+            TASK_ID,
+            "admin",
+            "previous",
+            null,
+            "ASSIGNED",
+            100L
+        );
+        pending.setReason("Handover");
+        givenLatestHistory(pending);
+        CloudTaskAssignedEventImpl claim = taskAssignedEvent("new");
+        claim.setActor("admin");
+        claim.setAssignmentAction("ASSIGNED");
+        claim.setReason("Handover");
+
+        handler.handle(claim);
+
+        verify(entityManager, never()).persist(any(TaskAssignmentHistoryEntity.class));
+        assertThat(pending)
+            .returns("release-event", TaskAssignmentHistoryEntity::getId)
+            .returns("previous", TaskAssignmentHistoryEntity::getPreviousAssignee)
+            .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
+            .returns("Handover", TaskAssignmentHistoryEntity::getReason)
+            .returns(claim.getTimestamp(), TaskAssignmentHistoryEntity::getTimestamp);
+    }
+
+    @Test
+    void handleShouldCreateANewEntryWhenTheLatestEntryIsAnExplicitRelease() {
+        givenExistingTask(Task.TaskStatus.CREATED, null);
+        TaskAssignmentHistoryEntity released = new TaskAssignmentHistoryEntity(
+            "release-event",
+            TASK_ID,
+            "admin",
+            "previous",
+            null,
+            "RELEASED",
+            100L
+        );
+        givenLatestHistory(released);
+        CloudTaskAssignedEventImpl assignment = taskAssignedEvent("new");
+        assignment.setActor("admin");
+        assignment.setAssignmentAction("ASSIGNED");
+
+        handler.handle(assignment);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        assertThat(captor.getValue())
+            .returns(assignment.getId(), TaskAssignmentHistoryEntity::getId)
+            .returns(null, TaskAssignmentHistoryEntity::getPreviousAssignee)
+            .returns("new", TaskAssignmentHistoryEntity::getNewAssignee);
+        assertThat(released.getNewAssignee()).isNull();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void givenLatestHistory(TaskAssignmentHistoryEntity latest) {
+        TypedQuery<TaskAssignmentHistoryEntity> query = mock(TypedQuery.class);
+        when(entityManager.createQuery(anyString(), eq(TaskAssignmentHistoryEntity.class))).thenReturn(query);
+        when(query.setParameter("taskId", TASK_ID)).thenReturn(query);
+        when(query.setMaxResults(1)).thenReturn(query);
+        when(query.getResultStream()).thenReturn(Stream.of(latest));
     }
 
     private TaskEntity givenExistingTask(Task.TaskStatus status, String assignee) {
