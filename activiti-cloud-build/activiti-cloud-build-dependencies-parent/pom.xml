@@ -12,9 +12,10 @@
   <packaging>pom</packaging>
   <name>Activiti Cloud :: Dependencies Parent</name>
   <properties>
+    <graphql-java.version>26.1</graphql-java.version>
     <spring-cloud.version>2025.1.4</spring-cloud.version>
     <commons-fileupload.version>1.6.0</commons-fileupload.version>
-    <netty.version>4.2.19.Final</netty.version>
+    <netty.version>4.2.21.Final</netty.version>
     <jackson.version>3.1.7</jackson.version>
     <jackson2.version>2.23.0</jackson2.version>
     <rest-assured.version>7.0.0</rest-assured.version>
@@ -23,7 +24,7 @@
     <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
     <spring-kafka.version>4.1.2</spring-kafka.version>
     <!-- Security fix AAE-49996: hibernate-platform pins micrometer-core below the version Spring Boot manages. -->
-    <micrometer.version>1.17.2</micrometer.version>
+    <micrometer.version>1.18.0</micrometer.version>
     <!-- Security fix AAE-50658: override httpcore5 (incl. httpcore5-h2) transitive version. -->
     <httpcore5.version>5.4.4</httpcore5.version>
     <!-- Security fix AAE-50658: override httpclient5 (incl. httpclient5-cache/-fluent) transitive version. -->
