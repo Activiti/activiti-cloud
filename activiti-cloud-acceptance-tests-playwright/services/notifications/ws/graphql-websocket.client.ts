@@ -52,7 +52,6 @@ export class GraphQlWebSocketClient {
     private readonly nextHandlers: GraphQlNextHandler[] = [];
     private readonly errorHandlers: GraphQlErrorHandler[] = [];
     private readonly ackWaiters: Set<AckWaiter> = new Set();
-    private keepAliveIntervalId: NodeJS.Timeout | undefined;
 
     constructor(
         private readonly url: string,
@@ -73,12 +72,10 @@ export class GraphQlWebSocketClient {
         this.ws = new WebSocket(this.url, GRAPHQL_WS_SUBPROTOCOL, { headers });
         this.ws.on('open', () => {
             this.sendConnectionInit();
-            this.startKeepAlive();
         });
         this.ws.on('message', (raw) => this.handleMessage(raw));
         this.ws.on('error', (error) => this.notifyError(formatGraphqlWsError(error)));
         this.ws.on('close', (code, reason) => {
-            this.stopKeepAlive();
             this.connectionAcknowledged = false;
 
             const error = code !== 1000 ? new Error(`WebSocket closed with code ${code}: ${reason.toString()}`) : null;
@@ -151,7 +148,6 @@ export class GraphQlWebSocketClient {
         const ws = this.ws;
         this.ws = undefined;
         this.connectionAcknowledged = false;
-        this.stopKeepAlive();
 
         if (!ws) {
             return;
@@ -241,23 +237,6 @@ export class GraphQlWebSocketClient {
         this.ackWaiters.forEach((waiter) => waiter.reject(error));
         this.ackWaiters.clear();
         this.errorHandlers.forEach((handler) => handler(error));
-    }
-
-    private startKeepAlive(): void {
-        this.stopKeepAlive();
-        this.keepAliveIntervalId = setInterval(() => {
-            if (this.ws?.readyState === WebSocket.OPEN) {
-                webSocketLogger.debug('sending keep-alive ping');
-                this.ws.send(JSON.stringify({ type: MESSAGE.PING, payload: {} }));
-            }
-        }, 4_000);
-    }
-
-    private stopKeepAlive(): void {
-        if (this.keepAliveIntervalId) {
-            clearInterval(this.keepAliveIntervalId);
-            this.keepAliveIntervalId = undefined;
-        }
     }
 }
 

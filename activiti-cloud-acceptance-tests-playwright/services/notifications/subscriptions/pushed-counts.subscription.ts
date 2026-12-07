@@ -56,7 +56,7 @@ export async function openPushedCountsSubscription(
     const {
         accessToken,
         countTypes,
-        readyTimeoutMs = 30_000,
+        readyTimeoutMs = 15_000,
     } = options;
 
     const { webSocketGraphqlUrl, hostHeader } = resolveNotificationsEndpoints();
@@ -85,11 +85,6 @@ export async function openPushedCountsSubscription(
                 }
             });
         }
-    });
-
-    ws.onError((error) => {
-        const errorMsg = `WebSocket error: ${error.message}`;
-        webSocketLogger.error(errorMsg);
     });
 
     ws.connect();
