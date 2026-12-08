@@ -23,13 +23,13 @@ jobs:
           java-version: "25"
           distribution: "corretto"
       - name: Authenticate with Cloudsmith
-        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
         with:
           oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
           verify-auth: "true"
 
       - name: Submit Dependency Graph
-        uses: Alfresco/alfresco-build-tools/.github/actions/maven-dependency-scan@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/maven-dependency-scan@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
         with:
           java-version: '25'
           maven-version: ${{ env.MAVEN_VERSION }}
