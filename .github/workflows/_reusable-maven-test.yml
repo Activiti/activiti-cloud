@@ -32,18 +32,18 @@ jobs:
       matrix:
         include: ${{ fromJSON(inputs.matrix-json) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
       - name: Authenticate with Cloudsmith
-        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@89f740b969c2bbea6e99ecb57a6a68b5eb3a4342 # v19.17.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@v19.17.0
         with:
           oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
           verify-auth: "true"
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@v19.20.0
         with:
           java-version: '25'
           java-distribution: 'corretto'
@@ -62,7 +62,7 @@ jobs:
 
       - name: Upload surefire reports
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: surefire-reports-${{ matrix.short-name }}
           path: |

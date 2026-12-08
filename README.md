@@ -38,6 +38,42 @@ CI publishes Maven artifacts to Cloudsmith only: preview snapshots go to `activi
 - The `cloudsmith-auth` action uses GitHub OIDC as `activiti-activiti-cloud` to provide temporary `CLOUDSMITH_USERNAME` and `CLOUDSMITH_API_KEY` credentials. No Cloudsmith secret is necessary. Set the GitHub Actions variable `CLOUDSMITH_NAMESPACE` to `hyland`. Jobs that run Maven need the `id-token: write` permission.
 - If a Cloudsmith policy quarantines a dependency, the CI build fails but a local build can pass. Ask the Cloudsmith administrators to review the package.
 
+### GitHub Actions lockfile
+
+GitHub Actions dependencies are tracked in [`.github/workflows/actions.lock`](.github/workflows/actions.lock) using [gh-actions-lock](https://github.com/github/gh-actions-lock). The lockfile records immutable commit SHAs for direct and transitive action dependencies, making dependency changes visible during review even when workflows reference version tags.
+
+#### Setup
+
+Install the [GitHub CLI](https://cli.github.com/), authenticate with GitHub, and install the extension:
+
+```bash
+gh auth login
+gh extension install github/gh-actions-lock
+```
+
+#### Updating workflows and actions
+
+After adding, removing, or updating an action reference, run these commands from the repository root:
+
+```bash
+gh actions-lock
+gh actions-lock --verify
+```
+
+The first command updates the lockfile and may update action references in workflows. The second verifies dependencies without changing files. Review and commit the generated lockfile together with any workflow or action changes; do not edit the lockfile manually.
+
+For repository-local actions, use repository-root references such as:
+
+```yaml
+- uses: $/.github/actions/setup-java-maven
+```
+
+The extension supports migrating existing `./` references with `gh actions-lock --migrate-local-actions`.
+
+For a quick offline coverage check, run `gh actions-lock --verify-local`. This checks that action references have lockfile entries, but does not validate their trustworthiness or detect moved upstream tags. Use `gh actions-lock --verify` for full verification.
+
+If verification reports a moved upstream reference, investigate the change before accepting a new SHA. After confirming the change is expected, run `gh actions-lock --accept-moved`, review the diff, and verify again. Do not refresh pins blindly to silence a warning.
+
 ## Preview Propagation
 
 This repository includes an automated **Preview Propagation** mechanism for testing cross-module integration with downstream repositories like hxp-common-libraries. When working on features that span multiple modules:
