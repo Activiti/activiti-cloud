@@ -78,12 +78,15 @@ export class GraphQlWebSocketClient {
         this.ws.on('close', (code, reason) => {
             this.connectionAcknowledged = false;
 
-            const error = code !== 1000 ? new Error(`WebSocket closed with code ${code}: ${reason.toString()}`) : null;
-            if (error) {
+            const isNormalClose = code === 1000;
+            const error = isNormalClose ? new Error(`WebSocket closed: code=${code}`) : new Error(`WebSocket closed with code ${code}: ${reason.toString()}`);
+
+            if (!isNormalClose) {
                 this.notifyError(error);
-                this.ackWaiters.forEach((waiter) => waiter.reject(error));
             }
+            this.ackWaiters.forEach((waiter) => waiter.reject(error));
             this.ackWaiters.clear();
+
             webSocketLogger.debug(`WebSocket closed: code=${code} reason=${reason.toString()}`);
         });
     }
