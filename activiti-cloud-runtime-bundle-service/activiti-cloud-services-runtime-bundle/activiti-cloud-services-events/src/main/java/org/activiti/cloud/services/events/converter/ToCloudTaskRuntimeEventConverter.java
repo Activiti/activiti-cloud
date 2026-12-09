@@ -87,6 +87,9 @@ public class ToCloudTaskRuntimeEventConverter {
         if (change != null && change.taskIds().contains(event.getEntity().getId())) {
             cloudEvent.setReason(change.reason());
             cloudEvent.setAssignmentAction(change.action());
+            if ("ASSIGNED".equals(change.action())) {
+                cloudEvent.setReassignmentId(change.reassignmentId());
+            }
         }
         runtimeBundleInfoAppender.appendRuntimeBundleInfoTo(cloudEvent);
         auditServiceInfoAppender.appendAuditServiceInfoTo(cloudEvent);

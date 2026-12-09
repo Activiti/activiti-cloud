@@ -164,7 +164,7 @@ class TaskAssignedEventHandlerTest {
     }
 
     @Test
-    void handleShouldCompleteAPendingReleaseAndClaimReassignmentWithASingleEntry() {
+    void handleShouldCompleteOnlyAReassignmentMatchedByIdAndPreserveTheReleaseTimestamp() {
         givenExistingTask(Task.TaskStatus.CREATED, null);
         TaskAssignmentHistoryEntity pending = new TaskAssignmentHistoryEntity(
             "release-event",
@@ -172,14 +172,17 @@ class TaskAssignedEventHandlerTest {
             "admin",
             "previous",
             null,
-            "ASSIGNED",
+            "RELEASED",
             100L
         );
+        pending.setReassignmentId("reassignment-id");
         pending.setReason("Handover");
         givenLatestHistory(pending);
         CloudTaskAssignedEventImpl claim = taskAssignedEvent("new");
         claim.setActor("admin");
         claim.setAssignmentAction("ASSIGNED");
+        claim.setCommandId("claim-command");
+        claim.setReassignmentId("reassignment-id");
         claim.setReason("Handover");
 
         handler.handle(claim);
@@ -191,11 +194,12 @@ class TaskAssignedEventHandlerTest {
             .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
             .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
             .returns("Handover", TaskAssignmentHistoryEntity::getReason)
-            .returns(claim.getTimestamp(), TaskAssignmentHistoryEntity::getTimestamp);
+            .returns(100L, TaskAssignmentHistoryEntity::getTimestamp)
+            .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
     }
 
     @Test
-    void handleShouldCreateANewEntryWhenTheLatestEntryIsAnExplicitRelease() {
+    void handleShouldCreateANewEntryWhenTheReassignmentIdDoesNotMatch() {
         givenExistingTask(Task.TaskStatus.CREATED, null);
         TaskAssignmentHistoryEntity released = new TaskAssignmentHistoryEntity(
             "release-event",
@@ -210,6 +214,8 @@ class TaskAssignedEventHandlerTest {
         CloudTaskAssignedEventImpl assignment = taskAssignedEvent("new");
         assignment.setActor("admin");
         assignment.setAssignmentAction("ASSIGNED");
+        assignment.setCommandId("different-command");
+        assignment.setReassignmentId("different-reassignment");
 
         handler.handle(assignment);
 
@@ -222,13 +228,117 @@ class TaskAssignedEventHandlerTest {
         assertThat(released.getNewAssignee()).isNull();
     }
 
+    @Test
+    void handleShouldStoreAnUnpairedReassignmentReleaseAsReleased() {
+        givenExistingTask(Task.TaskStatus.ASSIGNED, "previous");
+        givenLatestHistory();
+        CloudTaskAssignedEventImpl release = taskAssignedEvent(null);
+        release.setActor("admin");
+        release.setAssignmentAction("ASSIGNED");
+        release.setCommandId("release-command");
+        release.setReassignmentId("reassignment-id");
+
+        handler.handle(release);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        assertThat(captor.getValue())
+            .returns("RELEASED", TaskAssignmentHistoryEntity::getAction)
+            .returns(null, TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns("reassignment-id", TaskAssignmentHistoryEntity::getReassignmentId);
+    }
+
+    @Test
+    void handleShouldPairInterleavedEventsByReassignmentId() {
+        givenExistingTask(Task.TaskStatus.CREATED, null);
+        TaskAssignmentHistoryEntity pending = new TaskAssignmentHistoryEntity(
+            "release-event",
+            TASK_ID,
+            "admin",
+            "previous",
+            null,
+            "RELEASED",
+            100L
+        );
+        pending.setReassignmentId("reassignment-id");
+        givenLatestHistory(pending);
+
+        CloudTaskAssignedEventImpl unrelatedAssignment = taskAssignedEvent("other");
+        unrelatedAssignment.setActor("admin");
+        unrelatedAssignment.setAssignmentAction("ASSIGNED");
+        unrelatedAssignment.setCommandId("unrelated-command");
+        unrelatedAssignment.setReassignmentId("unrelated-reassignment");
+        handler.handle(unrelatedAssignment);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        assertThat(captor.getValue())
+            .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
+            .returns("other", TaskAssignmentHistoryEntity::getNewAssignee);
+        assertThat(pending)
+            .returns("RELEASED", TaskAssignmentHistoryEntity::getAction)
+            .returns(null, TaskAssignmentHistoryEntity::getNewAssignee);
+
+        CloudTaskAssignedEventImpl delayedClaim = taskAssignedEvent("target");
+        delayedClaim.setActor("admin");
+        delayedClaim.setAssignmentAction("ASSIGNED");
+        delayedClaim.setCommandId("claim-command");
+        delayedClaim.setReassignmentId("reassignment-id");
+        handler.handle(delayedClaim);
+
+        verify(entityManager).persist(any(TaskAssignmentHistoryEntity.class));
+        assertThat(pending)
+            .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
+            .returns("target", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns(100L, TaskAssignmentHistoryEntity::getTimestamp)
+            .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
+    }
+
+    @Test
+    void handleShouldPairAClaimReceivedBeforeItsReleaseByReassignmentId() {
+        givenExistingTask(Task.TaskStatus.ASSIGNED, "previous");
+        TypedQuery<TaskAssignmentHistoryEntity> query = givenLatestHistory();
+        CloudTaskAssignedEventImpl claim = taskAssignedEvent("new");
+        claim.setActor("admin");
+        claim.setAssignmentAction("ASSIGNED");
+        claim.setCommandId("claim-command");
+        claim.setReassignmentId("reassignment-id");
+
+        handler.handle(claim);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        TaskAssignmentHistoryEntity history = captor.getValue();
+        assertThat(history)
+            .returns("previous", TaskAssignmentHistoryEntity::getPreviousAssignee)
+            .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns("reassignment-id", TaskAssignmentHistoryEntity::getReassignmentId);
+
+        when(query.getResultStream()).thenAnswer(invocation -> Stream.of(history));
+        CloudTaskAssignedEventImpl release = taskAssignedEvent(null);
+        release.setActor("admin");
+        release.setAssignmentAction("ASSIGNED");
+        release.setCommandId("release-command");
+        release.setReassignmentId("reassignment-id");
+
+        handler.handle(release);
+
+        assertThat(history)
+            .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
+            .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns(release.getTimestamp(), TaskAssignmentHistoryEntity::getTimestamp)
+            .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
+    }
+
     @SuppressWarnings("unchecked")
-    private void givenLatestHistory(TaskAssignmentHistoryEntity latest) {
+    private TypedQuery<TaskAssignmentHistoryEntity> givenLatestHistory(TaskAssignmentHistoryEntity... histories) {
         TypedQuery<TaskAssignmentHistoryEntity> query = mock(TypedQuery.class);
         when(entityManager.createQuery(anyString(), eq(TaskAssignmentHistoryEntity.class))).thenReturn(query);
         when(query.setParameter("taskId", TASK_ID)).thenReturn(query);
-        when(query.setMaxResults(1)).thenReturn(query);
-        when(query.getResultStream()).thenReturn(Stream.of(latest));
+        when(query.setParameter(eq("reassignmentId"), anyString())).thenReturn(query);
+        when(query.setParameter(eq("actor"), any())).thenReturn(query);
+        when(query.getResultStream()).thenAnswer(invocation -> Stream.of(histories));
+        return query;
     }
 
     private TaskEntity givenExistingTask(Task.TaskStatus status, String assignee) {

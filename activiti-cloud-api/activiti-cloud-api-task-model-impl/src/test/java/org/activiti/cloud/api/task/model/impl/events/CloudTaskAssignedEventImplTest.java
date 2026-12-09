@@ -32,8 +32,10 @@ class CloudTaskAssignedEventImplTest {
         CloudTaskAssignedEventImpl other = new CloudTaskAssignedEventImpl("event-id", 100L, task);
         event.setReason("Workload");
         event.setAssignmentAction("CLAIMED");
+        event.setReassignmentId("reassignment-id");
         other.setReason("Workload");
         other.setAssignmentAction("CLAIMED");
+        other.setReassignmentId("reassignment-id");
 
         assertThat(event).isEqualTo(other).hasSameHashCodeAs(other);
         assertThat(other).isEqualTo(event);
@@ -48,6 +50,7 @@ class CloudTaskAssignedEventImplTest {
         CloudTaskAssignedEventImpl other = new CloudTaskAssignedEventImpl("event-id", 100L, task);
         other.setReason(reason);
         other.setAssignmentAction(action);
+        other.setReassignmentId("reassignment-id");
 
         assertThat(event).isNotEqualTo(other);
         assertThat(other).isNotEqualTo(event);
@@ -74,6 +77,18 @@ class CloudTaskAssignedEventImplTest {
     }
 
     @Test
+    void shouldIncludeReassignmentIdInEqualityAndHashCode() {
+        TaskImpl task = new TaskImpl();
+        task.setId("task-id");
+        CloudTaskAssignedEventImpl event = new CloudTaskAssignedEventImpl("event-id", 100L, task);
+        CloudTaskAssignedEventImpl other = new CloudTaskAssignedEventImpl("event-id", 100L, task);
+        event.setReassignmentId("first-reassignment");
+        other.setReassignmentId("second-reassignment");
+
+        assertThat(event).isNotEqualTo(other);
+    }
+
+    @Test
     void shouldIncludeActorUsernameInEqualityAndHashCode() {
         TaskImpl task = new TaskImpl();
         task.setId("task-id");
@@ -83,6 +98,8 @@ class CloudTaskAssignedEventImplTest {
         event.setActorUsername("testadmin");
         other.setActorUsername("testadmin");
         different.setActorUsername("another-admin");
+        event.setReassignmentId("reassignment-id");
+        other.setReassignmentId("reassignment-id");
 
         assertThat(event).isEqualTo(other).hasSameHashCodeAs(other).isNotEqualTo(different);
     }

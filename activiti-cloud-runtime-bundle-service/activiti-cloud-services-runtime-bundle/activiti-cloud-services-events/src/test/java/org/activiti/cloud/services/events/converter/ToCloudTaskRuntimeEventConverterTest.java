@@ -266,6 +266,7 @@ class ToCloudTaskRuntimeEventConverterTest {
         assertThat(event)
             .returns("Workload", CloudTaskAssignedEvent::getReason)
             .returns("CLAIMED", CloudTaskAssignedEvent::getAssignmentAction)
+            .returns(null, CloudTaskAssignedEvent::getReassignmentId)
             .returns(USERNAME_GUID, CloudTaskAssignedEvent::getActor)
             .returns(USERNAME, CloudTaskAssignedEvent::getActorUsername);
         assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
@@ -323,6 +324,25 @@ class ToCloudTaskRuntimeEventConverterTest {
             .containsExactly("Team workload", "Team workload");
         assertThat(events).extracting(CloudTaskAssignedEvent::getAssignmentAction).containsOnly("ASSIGNED");
         assertThat(TaskAssignmentHistoryContext.currentChange()).isNull();
+    }
+
+    @Test
+    void shouldCorrelateAssignmentEventsFromSeparateEngineCommands() {
+        TaskImpl task = new TaskImpl();
+        task.setId("task");
+
+        List<CloudTaskAssignedEvent> events = TaskAssignmentHistoryContext.withChange(
+            "ASSIGNED",
+            "Handover",
+            Set.of(task.getId()),
+            () ->
+                List.of(
+                    converter.from(new TaskAssignedEventImpl(task)),
+                    converter.from(new TaskAssignedEventImpl(task))
+                )
+        );
+        assertThat(events.get(0).getReassignmentId()).isNotNull();
+        assertThat(events.get(0).getReassignmentId()).isEqualTo(events.get(1).getReassignmentId());
     }
 
     @Test

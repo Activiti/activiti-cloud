@@ -17,6 +17,7 @@ package org.activiti.cloud.services.events.assignment;
 
 import java.util.Collection;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 public final class TaskAssignmentHistoryContext {
@@ -27,7 +28,7 @@ public final class TaskAssignmentHistoryContext {
 
     public static <T> T withChange(String action, String reason, Collection<String> taskIds, Supplier<T> operation) {
         Change previousChange = CURRENT_CHANGE.get();
-        CURRENT_CHANGE.set(new Change(action, reason, Set.copyOf(taskIds)));
+        CURRENT_CHANGE.set(new Change(UUID.randomUUID().toString(), action, reason, Set.copyOf(taskIds)));
         try {
             return operation.get();
         } finally {
@@ -43,5 +44,5 @@ public final class TaskAssignmentHistoryContext {
         return CURRENT_CHANGE.get();
     }
 
-    public record Change(String action, String reason, Set<String> taskIds) {}
+    public record Change(String reassignmentId, String action, String reason, Set<String> taskIds) {}
 }

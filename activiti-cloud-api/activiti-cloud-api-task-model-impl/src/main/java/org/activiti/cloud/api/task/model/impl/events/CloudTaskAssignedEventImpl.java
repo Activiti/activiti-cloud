@@ -24,6 +24,7 @@ public class CloudTaskAssignedEventImpl extends CloudTaskEventImpl implements Cl
 
     private String reason;
     private String assignmentAction;
+    private String reassignmentId;
 
     public CloudTaskAssignedEventImpl() {}
 
@@ -59,6 +60,15 @@ public class CloudTaskAssignedEventImpl extends CloudTaskEventImpl implements Cl
     }
 
     @Override
+    public String getReassignmentId() {
+        return reassignmentId;
+    }
+
+    public void setReassignmentId(String reassignmentId) {
+        this.reassignmentId = reassignmentId;
+    }
+
+    @Override
     public boolean equals(Object obj) {
         if (this == obj) {
             return true;
@@ -66,11 +76,15 @@ public class CloudTaskAssignedEventImpl extends CloudTaskEventImpl implements Cl
         if (!(obj instanceof CloudTaskAssignedEventImpl other) || !super.equals(obj)) {
             return false;
         }
-        return Objects.equals(reason, other.reason) && Objects.equals(assignmentAction, other.assignmentAction);
+        return (
+            Objects.equals(reason, other.reason) &&
+            Objects.equals(assignmentAction, other.assignmentAction) &&
+            Objects.equals(reassignmentId, other.reassignmentId)
+        );
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), reason, assignmentAction);
+        return Objects.hash(super.hashCode(), reason, assignmentAction, reassignmentId);
     }
 }

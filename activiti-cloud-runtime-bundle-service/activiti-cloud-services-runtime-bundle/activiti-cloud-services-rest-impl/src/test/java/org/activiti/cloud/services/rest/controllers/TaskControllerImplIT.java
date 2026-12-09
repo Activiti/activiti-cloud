@@ -228,6 +228,16 @@ class TaskControllerImplIT {
     }
 
     @Test
+    void claimTaskWithEmptyFormBody() throws Exception {
+        when(securityManager.getAuthenticatedUserId()).thenReturn("assignee");
+        given(taskRuntime.claim(any())).willReturn(buildDefaultAssignedTask());
+
+        this.mockMvc
+            .perform(post("/v1/tasks/{taskId}/claim", 1).contentType(MediaType.APPLICATION_FORM_URLENCODED).content(""))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void claimTaskWithReason() throws Exception {
         when(securityManager.getAuthenticatedUserId()).thenReturn("assignee");
         given(taskRuntime.claim(any())).willReturn(buildDefaultAssignedTask());
@@ -260,6 +270,17 @@ class TaskControllerImplIT {
         given(taskRuntime.release(any())).willReturn(buildTask("my task", CREATED));
 
         this.mockMvc.perform(post("/v1/tasks/{taskId}/release", 1)).andExpect(status().isOk());
+    }
+
+    @Test
+    void releaseTaskWithEmptyFormBody() throws Exception {
+        given(taskRuntime.release(any())).willReturn(buildTask("my task", CREATED));
+
+        this.mockMvc
+            .perform(
+                post("/v1/tasks/{taskId}/release", 1).contentType(MediaType.APPLICATION_FORM_URLENCODED).content("")
+            )
+            .andExpect(status().isOk());
     }
 
     @Test

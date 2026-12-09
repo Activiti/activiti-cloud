@@ -25,4 +25,8 @@ public interface CloudTaskAssignedEvent extends CloudTaskRuntimeEvent, TaskAssig
     default String getAssignmentAction() {
         return null;
     }
+
+    default String getReassignmentId() {
+        return null;
+    }
 }
