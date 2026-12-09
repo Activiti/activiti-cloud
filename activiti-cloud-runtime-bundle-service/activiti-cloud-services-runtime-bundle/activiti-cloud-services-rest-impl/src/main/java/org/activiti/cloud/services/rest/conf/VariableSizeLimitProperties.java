@@ -24,7 +24,7 @@ public class VariableSizeLimitProperties {
 
     private long maxRequestSizeBytes = 5L * 1024 * 1024;
 
-    private long maxVariableValueLength = 8000;
+    private long maxVariableValuesTotalSizeBytes = 8L * 1024;
 
     private Set<String> whitelistedVariables = new HashSet<>();
 
@@ -36,12 +36,12 @@ public class VariableSizeLimitProperties {
         this.maxRequestSizeBytes = maxRequestSizeBytes;
     }
 
-    public long getMaxVariableValueLength() {
-        return maxVariableValueLength;
+    public long getMaxVariableValuesTotalSizeBytes() {
+        return maxVariableValuesTotalSizeBytes;
     }
 
-    public void setMaxVariableValueLength(long maxVariableValueLength) {
-        this.maxVariableValueLength = maxVariableValueLength;
+    public void setMaxVariableValuesTotalSizeBytes(long maxVariableValuesTotalSizeBytes) {
+        this.maxVariableValuesTotalSizeBytes = maxVariableValuesTotalSizeBytes;
     }
 
     public Set<String> getWhitelistedVariables() {

@@ -53,7 +53,7 @@ class VariableValueSizeValidationAdviceTest {
 
     private VariableValueSizeValidationAdvice createAdvice(Set<String> whitelisted) {
         VariableSizeLimitProperties properties = new VariableSizeLimitProperties();
-        properties.setMaxVariableValueLength(MAX_VALUE_LENGTH);
+        properties.setMaxVariableValuesTotalSizeBytes(MAX_VALUE_LENGTH);
         properties.setWhitelistedVariables(whitelisted);
         return new VariableValueSizeValidationAdvice(properties, MAPPER);
     }

@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.services.rest.conf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -167,7 +168,7 @@ class VariableValueSizeValidatorTest {
     @Test
     void should_containSizesInExceptionMessage() {
         VariableValueTooLargeException ex = new VariableValueTooLargeException(10000, 8000);
-        org.assertj.core.api.Assertions.assertThat(ex.getMessage()).isEqualTo(
+        assertThat(ex.getMessage()).isEqualTo(
             "Non-whitelisted variable data of 10000 bytes exceeds the maximum allowed size of 8000 bytes"
         );
     }

@@ -20,6 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,11 +34,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
 class VariableRequestSizeLimitFilterTest {
 
     private static final long MAX_SIZE_BYTES = 256; // small limit for testing
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private VariableRequestSizeLimitFilter filter;
 
@@ -45,7 +50,7 @@ class VariableRequestSizeLimitFilterTest {
 
     @BeforeEach
     void setUp() {
-        filter = new VariableRequestSizeLimitFilter(MAX_SIZE_BYTES);
+        filter = new VariableRequestSizeLimitFilter(MAX_SIZE_BYTES, MAPPER);
     }
 
     // --- Content-Length up-front rejection ---
@@ -62,7 +67,13 @@ class VariableRequestSizeLimitFilterTest {
 
         assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
         assertThat(response.getContentType()).isEqualTo("application/json");
-        assertThat(response.getContentAsString()).contains("exceeds the maximum allowed size of 256 bytes");
+
+        // Same shape as RuntimeBundleExceptionHandler's ActivitiErrorMessageImpl
+        JsonNode error = MAPPER.readTree(response.getContentAsString());
+        assertThat(error.get("code").asInt()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(error.get("message").asString()).isEqualTo(
+            "Request body exceeds the maximum allowed size of 256 bytes"
+        );
         Mockito.verifyNoInteractions(filterChain);
     }
 
@@ -103,20 +114,6 @@ class VariableRequestSizeLimitFilterTest {
     }
 
     @Test
-    void should_allowRequest_when_actualBodyWithinLimit() throws Exception {
-        byte[] smallBody = "{\"var1\":\"value1\"}".getBytes();
-        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
-        request.setContentType("application/json");
-        request.setContent(smallBody);
-
-        MockHttpServletResponse response = new MockHttpServletResponse();
-
-        filter.doFilter(request, response, filterChain);
-
-        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK.value());
-    }
-
-    @Test
     void should_allowRequest_when_bodyExactlyAtLimit() throws Exception {
         byte[] exactBody = new byte[(int) MAX_SIZE_BYTES];
         MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
@@ -148,7 +145,7 @@ class VariableRequestSizeLimitFilterTest {
         Mockito.verify(filterChain).doFilter(captor.capture(), Mockito.any());
         HttpServletRequest wrappedRequest = captor.getValue();
 
-        assertThat(wrappedRequest).isInstanceOf(SizeLimitedRequestWrapper.class);
+        assertThat(wrappedRequest).isInstanceOf(CachedBodyRequestWrapper.class);
         assertThat(wrappedRequest.getContentLengthLong()).isEqualTo(body.length);
 
         byte[] downstreamBody = wrappedRequest.getInputStream().readAllBytes();
@@ -289,7 +286,7 @@ class VariableRequestSizeLimitFilterTest {
         assertThat(filter.shouldNotFilter(request)).isFalse();
     }
 
-    // --- SizeLimitedRequestWrapper: getInputStream() returns same instance ---
+    // --- CachedBodyRequestWrapper: getInputStream() returns same instance ---
 
     @Test
     void should_returnSameInputStream_onMultipleCalls() throws Exception {
@@ -297,7 +294,7 @@ class VariableRequestSizeLimitFilterTest {
         request.setContentType("application/json");
         request.setContent("{}".getBytes());
 
-        SizeLimitedRequestWrapper wrapper = new SizeLimitedRequestWrapper(request, "{}".getBytes());
+        CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request, "{}".getBytes());
 
         ServletInputStream first = wrapper.getInputStream();
         ServletInputStream second = wrapper.getInputStream();
@@ -305,14 +302,14 @@ class VariableRequestSizeLimitFilterTest {
         assertThat(first).isSameAs(second);
     }
 
-    // --- SizeLimitedRequestWrapper: delegate methods ---
+    // --- CachedBodyRequestWrapper: delegate methods ---
 
     @Test
     void should_delegateIsFinishedAndIsReady() throws Exception {
         byte[] body = "{}".getBytes();
         MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
 
-        SizeLimitedRequestWrapper wrapper = new SizeLimitedRequestWrapper(request, body);
+        CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request, body);
         ServletInputStream is = wrapper.getInputStream();
 
         assertThat(is.isFinished()).isFalse();
@@ -323,11 +320,37 @@ class VariableRequestSizeLimitFilterTest {
         assertThat(is.isFinished()).isTrue();
     }
 
-    // --- RequestBodyTooLargeException ---
+    // --- CachedBodyRequestWrapper: getReader() serves the buffered body ---
 
     @Test
-    void should_containMaxSizeInMessage() {
-        RequestBodyTooLargeException ex = new RequestBodyTooLargeException(5242880);
-        assertThat(ex.getMessage()).isEqualTo("Request body exceeds the maximum allowed size of 5242880 bytes");
+    void should_readBufferedBody_throughReader_when_originalStreamConsumed() throws Exception {
+        String json = "{\"var1\":\"café\"}";
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
+        request.setContent(json.getBytes(StandardCharsets.UTF_8));
+        request.setCharacterEncoding("UTF-8");
+        request.getInputStream().readAllBytes(); // simulate the filter having drained the original stream
+
+        CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request, json.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(wrapper.getReader().lines().collect(Collectors.joining())).isEqualTo(json);
+    }
+
+    @Test
+    void should_defaultToUtf8_when_noCharacterEncoding() throws Exception {
+        String json = "{\"var1\":\"café\"}";
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
+
+        CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request, json.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(wrapper.getReader().lines().collect(Collectors.joining())).isEqualTo(json);
+    }
+
+    @Test
+    void should_returnSameReader_onMultipleCalls() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("PUT", "/v1/process-instances/123/variables");
+
+        CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request, "{}".getBytes());
+
+        assertThat(wrapper.getReader()).isSameAs(wrapper.getReader());
     }
 }

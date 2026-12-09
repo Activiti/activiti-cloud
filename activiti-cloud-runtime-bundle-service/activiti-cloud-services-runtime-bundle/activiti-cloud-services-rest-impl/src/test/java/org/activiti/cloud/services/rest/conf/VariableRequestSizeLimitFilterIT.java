@@ -62,6 +62,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -154,6 +155,7 @@ class VariableRequestSizeLimitFilterIT {
         mockMvc
             .perform(post("/v1/process-instances").contentType(APPLICATION_JSON).content(oversizedBody))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(HttpStatus.BAD_REQUEST.value()))
             .andExpect(jsonPath("$.message").value(EXPECTED_SIZE_LIMIT_MESSAGE));
     }
 
@@ -184,6 +186,7 @@ class VariableRequestSizeLimitFilterIT {
                     .content(oversizedBody)
             )
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(HttpStatus.BAD_REQUEST.value()))
             .andExpect(jsonPath("$.message").value(EXPECTED_SIZE_LIMIT_MESSAGE));
     }
 
@@ -218,6 +221,7 @@ class VariableRequestSizeLimitFilterIT {
                     .content(oversizedBody)
             )
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(HttpStatus.BAD_REQUEST.value()))
             .andExpect(jsonPath("$.message").value(EXPECTED_SIZE_LIMIT_MESSAGE));
     }
 
@@ -257,6 +261,7 @@ class VariableRequestSizeLimitFilterIT {
         mockMvc
             .perform(post("/v1/process-instances").contentType(APPLICATION_JSON).content(oversizedBody))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(HttpStatus.BAD_REQUEST.value()))
             .andExpect(jsonPath("$.message").value(EXPECTED_SIZE_LIMIT_MESSAGE));
     }
 

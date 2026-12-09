@@ -21,6 +21,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -30,10 +31,11 @@ public class VariableRequestSizeLimitAutoConfiguration {
 
     @Bean
     public FilterRegistrationBean<VariableRequestSizeLimitFilter> variableRequestSizeLimitFilterRegistration(
-        VariableSizeLimitProperties properties
+        VariableSizeLimitProperties properties,
+        ObjectMapper objectMapper
     ) {
         FilterRegistrationBean<VariableRequestSizeLimitFilter> registration = new FilterRegistrationBean<>();
-        registration.setFilter(new VariableRequestSizeLimitFilter(properties.getMaxRequestSizeBytes()));
+        registration.setFilter(new VariableRequestSizeLimitFilter(properties.getMaxRequestSizeBytes(), objectMapper));
         registration.addUrlPatterns("/*");
         registration.setOrder(1);
         registration.setName("variableRequestSizeLimitFilter");

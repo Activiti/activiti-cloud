@@ -62,12 +62,13 @@ public class VariableValueSizeValidationAdvice extends RequestBodyAdviceAdapter 
             );
         }
     );
+    private static final String VARIABLE_NAME = "variableName";
 
     private final VariableValueSizeValidator validator;
 
     public VariableValueSizeValidationAdvice(VariableSizeLimitProperties properties, ObjectMapper objectMapper) {
         this.validator = new VariableValueSizeValidator(
-            properties.getMaxVariableValueLength(),
+            properties.getMaxVariableValuesTotalSizeBytes(),
             properties.getWhitelistedVariables(),
             objectMapper
         );
@@ -107,7 +108,7 @@ public class VariableValueSizeValidationAdvice extends RequestBodyAdviceAdapter 
         if (attrs != null) {
             Object uriVars = attrs.getRequest().getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
             if (uriVars instanceof Map<?, ?> map) {
-                Object value = map.get("variableName");
+                Object value = map.get(VARIABLE_NAME);
                 return value instanceof String s ? s : null;
             }
         }
