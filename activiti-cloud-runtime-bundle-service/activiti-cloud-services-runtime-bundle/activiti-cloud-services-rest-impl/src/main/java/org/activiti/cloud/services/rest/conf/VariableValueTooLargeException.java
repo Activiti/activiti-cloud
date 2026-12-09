@@ -15,10 +15,6 @@
  */
 package org.activiti.cloud.services.rest.conf;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
-@ResponseStatus(HttpStatus.BAD_REQUEST)
 public class VariableValueTooLargeException extends RuntimeException {
 
     public VariableValueTooLargeException(long totalSize, long maxAllowed) {

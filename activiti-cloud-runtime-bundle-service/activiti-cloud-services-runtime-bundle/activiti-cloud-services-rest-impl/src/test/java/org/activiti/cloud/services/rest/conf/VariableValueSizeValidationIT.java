@@ -17,6 +17,7 @@ package org.activiti.cloud.services.rest.conf;
 
 import static org.activiti.cloud.services.rest.controllers.ProcessInstanceSamples.defaultProcessInstance;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.HashMap;
@@ -73,6 +75,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -114,6 +117,9 @@ class VariableValueSizeValidationIT {
 
     private static final int MAX_VARIABLE_VALUE_LENGTH = 100;
     private static final String TASK_ID = "task-1";
+    // The total size varies per test, so only the limit part of the message is asserted.
+    private static final String EXPECTED_LIMIT_MESSAGE_SUFFIX =
+        "exceeds the maximum allowed size of " + MAX_VARIABLE_VALUE_LENGTH + " bytes";
 
     @Autowired
     private MockMvc mockMvc;
@@ -184,7 +190,9 @@ class VariableValueSizeValidationIT {
             .perform(
                 post("/v1/process-instances").contentType(APPLICATION_JSON).content(mapper.writeValueAsString(cmd))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)));
     }
 
     @Test
@@ -237,7 +245,9 @@ class VariableValueSizeValidationIT {
                     .contentType(APPLICATION_JSON)
                     .content(mapper.writeValueAsString(cmd))
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)));
     }
 
     @Test
@@ -303,7 +313,9 @@ class VariableValueSizeValidationIT {
                         )
                     )
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)));
     }
 
     @Test
@@ -357,7 +369,9 @@ class VariableValueSizeValidationIT {
                         )
                     )
             )
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)));
     }
 
     // --- UpdateTaskVariablePayload: PUT {base}/tasks/{taskId}/variables/{variableName} ---
@@ -372,6 +386,8 @@ class VariableValueSizeValidationIT {
         mockMvc
             .perform(updateTaskVariable(basePath, "ordinaryVar", "ordinaryVar", oversizedValue))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)))
             .andExpect(result ->
                 assertThat(result.getResolvedException()).isInstanceOf(VariableValueTooLargeException.class)
             );
@@ -388,6 +404,8 @@ class VariableValueSizeValidationIT {
         mockMvc
             .perform(updateTaskVariable(basePath, "ordinaryVar", "batchState", oversizedValue))
             .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.entry.code").value(HttpStatus.BAD_REQUEST.value()))
+            .andExpect(jsonPath("$.entry.message").value(containsString(EXPECTED_LIMIT_MESSAGE_SUFFIX)))
             .andExpect(result ->
                 assertThat(result.getResolvedException()).isInstanceOf(VariableValueTooLargeException.class)
             );
