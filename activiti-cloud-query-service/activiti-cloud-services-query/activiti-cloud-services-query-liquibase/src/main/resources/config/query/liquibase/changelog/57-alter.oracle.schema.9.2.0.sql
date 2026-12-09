@@ -8,10 +8,13 @@ CREATE TABLE task_assignment_history (
     action            VARCHAR2(32 CHAR) NOT NULL,
     timestamp         NUMBER(19) NOT NULL,
     reason            VARCHAR2(255 CHAR),
+    reassignment_command_id VARCHAR2(255 CHAR),
     PRIMARY KEY (id)
 );
 
 CREATE INDEX idx_task_assignment_history_task_time ON task_assignment_history (task_id, timestamp DESC, id DESC);
+
+CREATE INDEX idx_task_assignment_history_reassignment ON task_assignment_history (task_id, reassignment_command_id);
 
 CREATE TABLE task_assignment_event_receipt (
     id      VARCHAR2(255 CHAR) NOT NULL,
