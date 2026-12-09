@@ -16,6 +16,7 @@
 package org.activiti.cloud.services.rest.conf;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -27,6 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnWebApplication
 @EnableConfigurationProperties(VariableSizeLimitProperties.class)
 @Import(VariableValueSizeValidationAdvice.class)
+@ConditionalOnProperty(prefix = "activiti.cloud.services.variables.size-limit", name = "enabled")
 public class VariableRequestSizeLimitAutoConfiguration {
 
     @Bean

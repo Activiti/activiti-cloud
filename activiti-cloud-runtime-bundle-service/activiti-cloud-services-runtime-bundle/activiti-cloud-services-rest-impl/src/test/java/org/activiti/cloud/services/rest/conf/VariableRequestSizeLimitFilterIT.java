@@ -86,7 +86,12 @@ import tools.jackson.databind.ObjectMapper;
     CacheAutoConfiguration.class,
     VariableRequestSizeLimitAutoConfiguration.class,
 })
-@TestPropertySource(properties = "activiti.cloud.services.variables.max-request-size-bytes=256")
+@TestPropertySource(
+    properties = {
+        "activiti.cloud.services.variables.max-request-size-bytes=256",
+        "activiti.cloud.services.variables.size-limit.enabled=true",
+    }
+)
 class VariableRequestSizeLimitFilterIT {
 
     private static final int MAX_SIZE_BYTES = 256;

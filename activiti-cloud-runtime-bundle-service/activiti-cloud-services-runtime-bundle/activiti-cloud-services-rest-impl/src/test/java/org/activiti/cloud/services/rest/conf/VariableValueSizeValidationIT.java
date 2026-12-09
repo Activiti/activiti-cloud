@@ -109,6 +109,7 @@ import tools.jackson.databind.ObjectMapper;
 })
 @TestPropertySource(
     properties = {
+        "activiti.cloud.services.variables.size-limit.enabled=true",
         "activiti.cloud.services.variables.max-variable-values-total-size-bytes=100",
         "activiti.cloud.services.variables.whitelisted-variables=batchState",
     }

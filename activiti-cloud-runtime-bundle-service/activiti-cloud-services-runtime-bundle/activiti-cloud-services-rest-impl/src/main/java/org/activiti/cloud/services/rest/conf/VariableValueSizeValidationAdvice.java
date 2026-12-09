@@ -24,6 +24,7 @@ import org.activiti.api.process.model.payloads.SetProcessVariablesPayload;
 import org.activiti.api.process.model.payloads.StartProcessPayload;
 import org.activiti.api.task.model.payloads.CreateTaskVariablePayload;
 import org.activiti.api.task.model.payloads.UpdateTaskVariablePayload;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpInputMessage;
@@ -37,6 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @ControllerAdvice
 @EnableConfigurationProperties(VariableSizeLimitProperties.class)
+@ConditionalOnProperty(prefix = "activiti.cloud.services.variables.size-limit", name = "enabled")
 public class VariableValueSizeValidationAdvice extends RequestBodyAdviceAdapter {
 
     private static final Map<Class<?>, Function<Object, Map<String, Object>>> VARIABLE_EXTRACTORS = Map.of(
