@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.services.query.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.introproventures.graphql.jpa.query.annotation.GraphQLIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -25,7 +26,10 @@ import jakarta.persistence.Table;
 @Entity(name = "TaskAssignmentHistory")
 @Table(
     name = "task_assignment_history",
-    indexes = @Index(name = "idx_task_assignment_history_task_time", columnList = "task_id,timestamp,id")
+    indexes = {
+        @Index(name = "idx_task_assignment_history_task_time", columnList = "task_id,timestamp,id"),
+        @Index(name = "idx_task_assignment_history_reassignment", columnList = "task_id,reassignment_command_id"),
+    }
 )
 @GraphQLIgnore
 public class TaskAssignmentHistoryEntity {
@@ -55,6 +59,9 @@ public class TaskAssignmentHistoryEntity {
 
     @Column(length = 255)
     private String reason;
+
+    @Column(name = "reassignment_command_id")
+    private String reassignmentCommandId;
 
     public TaskAssignmentHistoryEntity() {}
 
@@ -112,6 +119,10 @@ public class TaskAssignmentHistoryEntity {
         return action;
     }
 
+    public void setAction(String action) {
+        this.action = action;
+    }
+
     public Long getTimestamp() {
         return timestamp;
     }
@@ -126,5 +137,14 @@ public class TaskAssignmentHistoryEntity {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    @JsonIgnore
+    public String getReassignmentCommandId() {
+        return reassignmentCommandId;
+    }
+
+    public void setReassignmentCommandId(String reassignmentCommandId) {
+        this.reassignmentCommandId = reassignmentCommandId;
     }
 }

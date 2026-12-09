@@ -145,6 +145,12 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
         ).contains("(task_id, \"timestamp\" DESC, id DESC)");
         assertThat(
             jdbcTemplate.queryForObject(
+                "SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_task_assignment_history_reassignment'",
+                String.class
+            )
+        ).contains("(task_id, reassignment_command_id)");
+        assertThat(
+            jdbcTemplate.queryForObject(
                 "SELECT character_maximum_length FROM information_schema.columns WHERE table_name = 'task_assignment_history' AND column_name = 'actor_username'",
                 Integer.class
             )

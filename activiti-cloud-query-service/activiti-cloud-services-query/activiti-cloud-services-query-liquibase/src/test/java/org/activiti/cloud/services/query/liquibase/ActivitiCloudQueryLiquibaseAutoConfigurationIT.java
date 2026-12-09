@@ -162,7 +162,10 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
             try (ResultSet result = connection.getMetaData().getColumns(null, null, "TASK_ASSIGNMENT_HISTORY", null)) {
                 while (result.next()) {
                     columns.add(result.getString("COLUMN_NAME"));
-                    if ("REASON".equals(result.getString("COLUMN_NAME"))) {
+                    if (
+                        "REASON".equals(result.getString("COLUMN_NAME")) ||
+                        "REASSIGNMENT_COMMAND_ID".equals(result.getString("COLUMN_NAME"))
+                    ) {
                         assertThat(result.getInt("COLUMN_SIZE")).isEqualTo(255);
                         assertThat(result.getString("IS_NULLABLE")).isEqualTo("YES");
                     }
@@ -177,9 +180,11 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
                 "NEW_ASSIGNEE",
                 "ACTION",
                 "TIMESTAMP",
-                "REASON"
+                "REASON",
+                "REASSIGNMENT_COMMAND_ID"
             );
             List<String> indexColumns = new ArrayList<>();
+            List<String> reassignmentIndexColumns = new ArrayList<>();
             try (
                 ResultSet indexes = connection
                     .getMetaData()
@@ -189,9 +194,13 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
                     if ("IDX_TASK_ASSIGNMENT_HISTORY_TASK_TIME".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
                         indexColumns.add(indexes.getString("COLUMN_NAME") + ":" + indexes.getString("ASC_OR_DESC"));
                     }
+                    if ("IDX_TASK_ASSIGNMENT_HISTORY_REASSIGNMENT".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                        reassignmentIndexColumns.add(indexes.getString("COLUMN_NAME"));
+                    }
                 }
             }
             assertThat(indexColumns).containsExactly("TASK_ID:A", "TIMESTAMP:D", "ID:D");
+            assertThat(reassignmentIndexColumns).containsExactly("TASK_ID", "REASSIGNMENT_COMMAND_ID");
             try (
                 ResultSet columnsResult = connection
                     .getMetaData()

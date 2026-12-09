@@ -18,10 +18,14 @@ package org.activiti.cloud.services.query.app.repository;
 import java.util.Collection;
 import java.util.List;
 import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.CrudRepository;
 
 public interface TaskAssignmentHistoryRepository extends CrudRepository<TaskAssignmentHistoryEntity, String> {
     List<TaskAssignmentHistoryEntity> findByTaskIdOrderByTimestampDescIdDesc(String taskId);
+
+    Page<TaskAssignmentHistoryEntity> findByTaskId(String taskId, Pageable pageable);
 
     List<TaskAssignmentHistoryEntity> findByTaskIdIn(Collection<String> taskIds);
 }

@@ -5132,6 +5132,32 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "maxItems",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "skipCount",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "style" : "form",
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "400" : {
@@ -5169,18 +5195,12 @@
             "content" : {
               "application/hal+json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/TaskAssignmentHistoryEntity"
-                  }
+                  "$ref" : "#/components/schemas/ListResponseContentTaskAssignmentHistoryResponse"
                 }
               },
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/TaskAssignmentHistoryEntity"
-                  }
+                  "$ref" : "#/components/schemas/ListResponseContentTaskAssignmentHistoryResponse"
                 }
               }
             }
@@ -7686,7 +7706,7 @@
         },
         "title" : "CloudRuntimeEntitySort_ProcessVariables"
       },
-      "TaskAssignmentHistoryEntity" : {
+      "TaskAssignmentHistoryResponse" : {
         "type" : "object",
         "properties" : {
           "id" : {
@@ -7718,7 +7738,40 @@
             "type" : "string"
           }
         },
-        "title" : "TaskAssignmentHistoryEntity"
+        "title" : "TaskAssignmentHistoryResponse"
+      },
+      "EntryResponseContentTaskAssignmentHistoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "entry" : {
+            "$ref" : "#/components/schemas/TaskAssignmentHistoryResponse"
+          }
+        },
+        "title" : "EntryResponseContentTaskAssignmentHistoryResponse"
+      },
+      "EntriesResponseContentTaskAssignmentHistoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EntryResponseContentTaskAssignmentHistoryResponse"
+            }
+          },
+          "pagination" : {
+            "$ref" : "#/components/schemas/PaginationMetadata"
+          }
+        },
+        "title" : "EntriesResponseContentTaskAssignmentHistoryResponse"
+      },
+      "ListResponseContentTaskAssignmentHistoryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "list" : {
+            "$ref" : "#/components/schemas/EntriesResponseContentTaskAssignmentHistoryResponse"
+          }
+        },
+        "title" : "ListResponseContentTaskAssignmentHistoryResponse"
       },
       "TaskSearchRequest_ProcessVariables" : {
         "type" : "object",

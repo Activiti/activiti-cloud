@@ -23,6 +23,7 @@ import static org.awaitility.Awaitility.await;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.activiti.api.process.model.ProcessInstance;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.impl.TaskImpl;
@@ -38,6 +39,7 @@ import org.activiti.cloud.services.query.app.repository.TaskAssignmentHistoryRep
 import org.activiti.cloud.services.query.app.repository.TaskRepository;
 import org.activiti.cloud.services.query.model.QueryException;
 import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
+import org.activiti.cloud.services.query.rest.payload.TaskAssignmentHistoryResponse;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.services.test.identity.IdentityTokenProducer;
 import org.activiti.cloud.starters.test.EventsAggregator;
@@ -54,6 +56,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cloud.stream.binder.test.TestChannelBinderConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.PagedModel;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -70,8 +74,9 @@ import org.springframework.test.context.TestPropertySource;
 @DirtiesContext
 class QueryTaskAssignmentHistoryIT {
 
-    private static final ParameterizedTypeReference<List<TaskAssignmentHistoryEntity>> HISTORY_RESPONSE_TYPE =
-        new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<
+        PagedModel<EntityModel<TaskAssignmentHistoryResponse>>
+    > HISTORY_RESPONSE_TYPE = new ParameterizedTypeReference<>() {};
 
     private static final String HISTORY_URL = "/admin/v1/tasks/{taskId}/assignment-history";
 
@@ -123,27 +128,27 @@ class QueryTaskAssignmentHistoryIT {
         producer.send(first, unchanged, claimed, released, assignment("other", 300L, otherTaskId, "other", null, null));
 
         await().untilAsserted(() -> {
-            ResponseEntity<List<TaskAssignmentHistoryEntity>> response = history(taskId);
+            ResponseEntity<PagedModel<EntityModel<TaskAssignmentHistoryResponse>>> response = history(taskId);
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(response.getBody())
+            assertThat(historyEntries(response))
                 .extracting(
-                    TaskAssignmentHistoryEntity::getId,
-                    TaskAssignmentHistoryEntity::getTimestamp,
-                    TaskAssignmentHistoryEntity::getPreviousAssignee,
-                    TaskAssignmentHistoryEntity::getNewAssignee,
-                    TaskAssignmentHistoryEntity::getAction,
-                    TaskAssignmentHistoryEntity::getReason
+                    TaskAssignmentHistoryResponse::id,
+                    TaskAssignmentHistoryResponse::timestamp,
+                    TaskAssignmentHistoryResponse::previousAssignee,
+                    TaskAssignmentHistoryResponse::newAssignee,
+                    TaskAssignmentHistoryResponse::action,
+                    TaskAssignmentHistoryResponse::reason
                 )
                 .containsExactly(
                     tuple("c", 200L, "user-2", null, "RELEASED", null),
                     tuple("b", 200L, "user-1", "user-2", "CLAIMED", "Workload"),
                     tuple("a", 100L, null, "user-1", "ASSIGNED", "Initial assignment")
                 );
-            assertThat(response.getBody()).extracting(TaskAssignmentHistoryEntity::getActor).containsOnly("admin");
-            assertThat(response.getBody())
-                .extracting(TaskAssignmentHistoryEntity::getActorUsername)
+            assertThat(historyEntries(response)).extracting(TaskAssignmentHistoryResponse::actor).containsOnly("admin");
+            assertThat(historyEntries(response))
+                .extracting(TaskAssignmentHistoryResponse::actorUsername)
                 .containsOnly("admin-user");
-            assertThat(response.getBody()).extracting(TaskAssignmentHistoryEntity::getTaskId).containsOnly(taskId);
+            assertThat(historyEntries(response)).extracting(TaskAssignmentHistoryResponse::taskId).containsOnly(taskId);
         });
 
         queryConsumer.receive(List.of(first, unchanged, claimed, released), Map.of());
@@ -159,19 +164,19 @@ class QueryTaskAssignmentHistoryIT {
 
         await().untilAsserted(() -> {
             assertThat(receiptRepository.existsById(initial.getId())).isTrue();
-            List<TaskAssignmentHistoryEntity> entries = history(taskId).getBody();
+            List<TaskAssignmentHistoryResponse> entries = historyEntries(taskId);
             assertThat(entries).hasSize(1);
             assertThat(entries.getFirst())
-                .returns(null, TaskAssignmentHistoryEntity::getPreviousAssignee)
-                .returns("automatic-user", TaskAssignmentHistoryEntity::getNewAssignee)
-                .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
-                .returns("service_user", TaskAssignmentHistoryEntity::getActor)
-                .returns(null, TaskAssignmentHistoryEntity::getActorUsername)
-                .returns(null, TaskAssignmentHistoryEntity::getReason);
+                .returns(null, TaskAssignmentHistoryResponse::previousAssignee)
+                .returns("automatic-user", TaskAssignmentHistoryResponse::newAssignee)
+                .returns("ASSIGNED", TaskAssignmentHistoryResponse::action)
+                .returns("service_user", TaskAssignmentHistoryResponse::actor)
+                .returns(null, TaskAssignmentHistoryResponse::actorUsername)
+                .returns(null, TaskAssignmentHistoryResponse::reason);
         });
         queryConsumer.receive(List.of(assignment("later", 3L, taskId, "next-user", null, null)), Map.of());
         queryConsumer.receive(List.of(initial), Map.of());
-        assertThat(history(taskId).getBody()).hasSize(2);
+        assertThat(historyEntries(taskId)).hasSize(2);
         assertThat(taskRepository.findById(taskId).orElseThrow().getAssignee()).isEqualTo("next-user");
     }
 
@@ -184,8 +189,8 @@ class QueryTaskAssignmentHistoryIT {
         );
 
         await().untilAsserted(() -> {
-            assertThat(history(taskId).getBody())
-                .extracting(TaskAssignmentHistoryEntity::getAction, TaskAssignmentHistoryEntity::getReason)
+            assertThat(historyEntries(taskId))
+                .extracting(TaskAssignmentHistoryResponse::action, TaskAssignmentHistoryResponse::reason)
                 .containsExactly(tuple("RELEASED", null), tuple("ASSIGNED", null));
         });
     }
@@ -202,21 +207,23 @@ class QueryTaskAssignmentHistoryIT {
             "ASSIGNED",
             "Handover"
         );
+        release.setCommandId("reassignment-command");
+        claim.setCommandId("reassignment-command");
         producer.send(release);
         producer.send(claim);
 
         await().untilAsserted(() ->
-            assertThat(history(taskId).getBody())
+            assertThat(historyEntries(taskId))
                 .extracting(
-                    TaskAssignmentHistoryEntity::getId,
-                    TaskAssignmentHistoryEntity::getTimestamp,
-                    TaskAssignmentHistoryEntity::getPreviousAssignee,
-                    TaskAssignmentHistoryEntity::getNewAssignee,
-                    TaskAssignmentHistoryEntity::getAction,
-                    TaskAssignmentHistoryEntity::getReason
+                    TaskAssignmentHistoryResponse::id,
+                    TaskAssignmentHistoryResponse::timestamp,
+                    TaskAssignmentHistoryResponse::previousAssignee,
+                    TaskAssignmentHistoryResponse::newAssignee,
+                    TaskAssignmentHistoryResponse::action,
+                    TaskAssignmentHistoryResponse::reason
                 )
                 .containsExactly(
-                    tuple("reassign-release", 728L, "ddo-test-user", "new-user", "ASSIGNED", "Handover"),
+                    tuple("reassign-release", 715L, "ddo-test-user", "new-user", "ASSIGNED", "Handover"),
                     tuple("created-" + taskId, 1L, null, "ddo-test-user", "ASSIGNED", null)
                 )
         );
@@ -228,8 +235,46 @@ class QueryTaskAssignmentHistoryIT {
 
     @Test
     void shouldReturnEmptyHistoryForUnassignedTaskAndNotFoundForUnknownTask() {
-        assertThat(history(createTask(null)).getBody()).isEmpty();
+        assertThat(historyEntries(createTask(null))).isEmpty();
         assertThat(historyStatus("missing-task")).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void shouldPaginateHistoryAndCapTheRequestedPageSize() {
+        String taskId = createTask(null);
+        historyRepository.saveAll(
+            IntStream.range(0, 105)
+                .mapToObj(index ->
+                    new TaskAssignmentHistoryEntity(
+                        "history-" + index,
+                        taskId,
+                        "actor",
+                        null,
+                        "assignee-" + index,
+                        "ASSIGNED",
+                        (long) index
+                    )
+                )
+                .toList()
+        );
+
+        ResponseEntity<PagedModel<EntityModel<TaskAssignmentHistoryResponse>>> firstPage = history(taskId, 0, 1000);
+        assertThat(firstPage.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(firstPage.getBody().getContent()).hasSize(100);
+        assertThat(firstPage.getBody().getMetadata().getSize()).isEqualTo(100);
+        assertThat(firstPage.getBody().getMetadata().getTotalElements()).isEqualTo(105);
+        assertThat(historyEntries(firstPage))
+            .extracting(TaskAssignmentHistoryResponse::timestamp)
+            .containsExactlyElementsOf(
+                IntStream.range(0, 100)
+                    .mapToObj(index -> 104L - index)
+                    .toList()
+            );
+
+        assertThat(history(taskId, 100, 1000).getBody().getContent()).hasSize(5);
+        assertThat(historyEntries(history(taskId, 3, 2)))
+            .extracting(TaskAssignmentHistoryResponse::timestamp)
+            .containsExactly(101L, 100L);
     }
 
     @Test
@@ -353,13 +398,39 @@ class QueryTaskAssignmentHistoryIT {
         return event;
     }
 
-    private ResponseEntity<List<TaskAssignmentHistoryEntity>> history(String taskId) {
+    private List<TaskAssignmentHistoryResponse> historyEntries(String taskId) {
+        return historyEntries(history(taskId));
+    }
+
+    private static List<TaskAssignmentHistoryResponse> historyEntries(
+        ResponseEntity<PagedModel<EntityModel<TaskAssignmentHistoryResponse>>> response
+    ) {
+        return response.getBody().getContent().stream().map(EntityModel::getContent).toList();
+    }
+
+    private ResponseEntity<PagedModel<EntityModel<TaskAssignmentHistoryResponse>>> history(String taskId) {
         return restTemplate.exchange(
             HISTORY_URL,
             HttpMethod.GET,
             identityTokenProducer.entityWithAuthorizationHeader(),
             HISTORY_RESPONSE_TYPE,
             taskId
+        );
+    }
+
+    private ResponseEntity<PagedModel<EntityModel<TaskAssignmentHistoryResponse>>> history(
+        String taskId,
+        long skipCount,
+        int maxItems
+    ) {
+        return restTemplate.exchange(
+            HISTORY_URL + "?skipCount={skipCount}&maxItems={maxItems}",
+            HttpMethod.GET,
+            identityTokenProducer.entityWithAuthorizationHeader(),
+            HISTORY_RESPONSE_TYPE,
+            taskId,
+            skipCount,
+            maxItems
         );
     }
 
