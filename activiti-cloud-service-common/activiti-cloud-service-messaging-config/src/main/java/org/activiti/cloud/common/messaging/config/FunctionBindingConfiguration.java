@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.common.messaging.config;
 
+import static org.springframework.integration.IntegrationMessageHeaderAccessor.DUPLICATE_MESSAGE;
 import static org.springframework.integration.handler.LoggingHandler.Level.DEBUG;
 
 import java.lang.reflect.Type;
@@ -24,6 +25,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanExpressionContext;
@@ -57,6 +60,7 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
     public static final String FUNCTION_BINDING_SELECTOR_DISCARD_FLOW = "functionBindingSelectorDiscardFlow";
     public static final String FUNCTION_BINDING_SELECTOR_DISCARD_CHANNEL = "functionBindingSelectorDiscardChannel";
     public static final String NULL_CHANNEL = "nullChannel";
+    private static final Logger log = LoggerFactory.getLogger(FunctionBindingConfiguration.class);
 
     @Bean
     public BindingResolver bindingResolver(
@@ -177,6 +181,14 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
                             GenericHandler<Message> handler = (message, headers) -> {
                                 FunctionInvocationWrapper function = functionFromDefinition(functionDefinition);
                                 function.setSkipOutputConversion(false);
+                                if (Boolean.TRUE.equals(headers.get(DUPLICATE_MESSAGE, Boolean.class))) {
+                                    log.warn(
+                                        "Discarding duplicate message for consumer {} with headers {}",
+                                        beanName,
+                                        headers
+                                    );
+                                    return null; // Ignore duplicate
+                                }
                                 return function.apply(
                                     messageContentTypeNormalizer.normalizeToExpected(message, expectedContentType)
                                 );

@@ -20,26 +20,37 @@ import static org.activiti.cloud.common.messaging.config.FunctionRouterConfigura
 import static org.activiti.cloud.common.messaging.config.InputBindingConfiguration.INPUT_BINDING;
 import static org.activiti.cloud.common.messaging.config.OutputBindingConfiguration.OUTPUT_BINDING;
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.AUDIT_CONSUMER;
+import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.AUDIT_PRODUCER;
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.COMMAND_CONSUMER;
+import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.COMMAND_RESULTS;
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.QUERY_CONSUMER;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.cloud.function.context.FunctionRegistration.REGISTRATION_NAME_SUFFIX;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
 import org.activiti.cloud.common.messaging.config.FunctionBindingConfiguration.BindingResolver;
 import org.activiti.cloud.common.messaging.config.FunctionBindingPropertySource;
+import org.activiti.cloud.common.messaging.config.IdempotentReceiverMetadataStore;
+import org.activiti.cloud.common.messaging.config.SimpleTransactionalMetadataStore;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
+import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.cloud.function.context.FunctionRegistry;
 import org.springframework.cloud.stream.binder.test.InputDestination;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
@@ -49,9 +60,13 @@ import org.springframework.cloud.stream.function.StreamFunctionProperties;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.integration.metadata.ConcurrentMetadataStore;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest(
     properties = {
@@ -71,6 +86,7 @@ import org.springframework.messaging.support.MessageBuilder;
     TestBindingsChannelsConfiguration.class,
     FunctionBindingConfigurationIT.ApplicationConfig.class,
 })
+@ExtendWith(OutputCaptureExtension.class)
 public class FunctionBindingConfigurationIT {
 
     static final String FUNCTION_HANDLER_NAME = "queryConsumerHandler";
@@ -113,19 +129,27 @@ public class FunctionBindingConfigurationIT {
     @Autowired
     protected ActivitiCloudMessagingProperties messagingProperties;
 
+    @Autowired
+    @IdempotentReceiverMetadataStore
+    private ConcurrentMetadataStore idempotentReceiverMetadataStore;
+
+    @Autowired
+    private Cache<String, String> idempotentReceiverMetadataStoreCache;
+
     @TestConfiguration
     static class ApplicationConfig {
 
         @Bean(FUNCTION_HANDLER_NAME)
+        @IdempotentReceiverKey(AUDIT_PRODUCER)
         @FunctionBinding(input = QUERY_CONSUMER)
-        public Consumer<Message<?>> queryConsumerHandler() {
-            return message -> {
+        public TransactionalConsumer queryConsumerHandler() {
+            return new TransactionalConsumer(message -> {
                 consumerMessage = message;
-            };
+            });
         }
 
         @Bean(FUNCTION_PROCESSOR_NAME)
-        @FunctionBinding(input = COMMAND_CONSUMER, output = TestBindingsChannels.COMMAND_RESULTS)
+        @FunctionBinding(input = COMMAND_CONSUMER, output = COMMAND_RESULTS)
         public Function<Message<?>, Message<?>> commandProcessorHandler(TestBindingsChannels channels) {
             return message -> {
                 assertThat(message).isNotNull();
@@ -136,12 +160,30 @@ public class FunctionBindingConfigurationIT {
                 return MessageBuilder.withPayload(message.getPayload()).setHeader("type", "Test Reply").build();
             };
         }
+
+        static class TransactionalConsumer implements Consumer<Message<?>> {
+
+            private final Consumer<Message<?>> delegate;
+
+            TransactionalConsumer(Consumer<Message<?>> delegate) {
+                this.delegate = delegate;
+            }
+
+            @Override
+            @Transactional(propagation = Propagation.REQUIRES_NEW)
+            public void accept(Message<?> message) {
+                assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
+
+                delegate.accept(message);
+            }
+        }
     }
 
     @BeforeEach
     public void setUp() {
         consumerMessage = null;
         output.clear();
+        idempotentReceiverMetadataStoreCache.asMap().clear();
     }
 
     @Test
@@ -173,10 +215,10 @@ public class FunctionBindingConfigurationIT {
             Arrays.asList(TestBindingsChannels.AUDIT_PRODUCER)
         );
 
-        assertThat(context.getBean(TestBindingsChannels.COMMAND_RESULTS, MessageChannel.class)).isNotNull();
+        assertThat(context.getBean(COMMAND_RESULTS, MessageChannel.class)).isNotNull();
         assertThat(bindingServiceProperties.getOutputBindings()).contains(FUNCTION_COMMAND_SUPPLIER_NAME);
         assertThat(streamFunctionProperties.getOutputBindings(FUNCTION_COMMAND_SUPPLIER_NAME)).isEqualTo(
-            Arrays.asList(TestBindingsChannels.COMMAND_RESULTS)
+            Arrays.asList(COMMAND_RESULTS)
         );
     }
 
@@ -236,14 +278,17 @@ public class FunctionBindingConfigurationIT {
             bindings -> bindings == null || bindings.isEmpty()
         );
         assertThat(streamFunctionProperties.getOutputBindings(FUNCTION_COMMAND_SUPPLIER_NAME)).matches(
-            bindings -> bindings.size() == 1 && bindings.contains(TestBindingsChannels.COMMAND_RESULTS)
+            bindings -> bindings.size() == 1 && bindings.contains(COMMAND_RESULTS)
         );
     }
 
     @Test
     public void testConsumerBindings() {
         // given
-        Message<String> message = MessageBuilder.withPayload("Test").setHeader("type", "Test Consumer").build();
+        Message<String> message = MessageBuilder.withPayload("Test")
+            .setHeader(AUDIT_PRODUCER, UUID.randomUUID().toString())
+            .setHeader("type", "Test Consumer")
+            .build();
 
         // when
         send(message, "engineEvents");
@@ -268,13 +313,111 @@ public class FunctionBindingConfigurationIT {
             assertThat(consumerMessage).isNotNull();
             assertThat(consumerMessage.getHeaders().get("type", String.class)).isEqualTo("Test Send");
 
-            Message<?> outputMessage = output.receive(
-                1000,
-                bindingResolver.getBindingDestination(TestBindingsChannels.COMMAND_RESULTS)
-            );
+            Message<?> outputMessage = output.receive(1000, bindingResolver.getBindingDestination(COMMAND_RESULTS));
             assertThat(outputMessage).isNotNull();
             assertThat(outputMessage.getHeaders().get("type", String.class)).isEqualTo("Test Reply");
         });
+    }
+
+    @Test
+    public void testIdempotentConsumerBindings(CapturedOutput capturedOutput) {
+        // given
+        final var auditProducerMessageId = UUID.randomUUID().toString();
+
+        Message<String> message = MessageBuilder.withPayload("Test")
+            .setHeader(AUDIT_PRODUCER, auditProducerMessageId)
+            .setHeader("type", "Test Consumer")
+            .build();
+
+        // when
+        send(message, "engineEvents");
+
+        // then
+        await().untilAsserted(() -> {
+            assertThat(consumerMessage).isNotNull();
+            assertThat(consumerMessage.getHeaders().get("type", String.class)).isEqualTo("Test Consumer");
+        });
+
+        assertThat(
+            idempotentReceiverMetadataStore.get(FUNCTION_HANDLER_NAME.concat(":").concat(auditProducerMessageId))
+        ).isNotNull();
+
+        consumerMessage = null;
+
+        send(message, "engineEvents");
+
+        // then
+        await().untilAsserted(() -> {
+            assertThat(capturedOutput.getAll()).contains(
+                "Discarding duplicate message for consumer %s".formatted(FUNCTION_HANDLER_NAME)
+            );
+        });
+
+        await()
+            .pollDelay(Duration.ofSeconds(1))
+            .untilAsserted(() -> {
+                assertThat(consumerMessage).isNull();
+            });
+    }
+
+    @Test
+    public void testIdempotentInputBindings(CapturedOutput capturedOutput) {
+        // given
+        final var commandConsumerMessageId = UUID.randomUUID().toString();
+        Message<String> message = MessageBuilder.withPayload("Test")
+            .setHeader(COMMAND_CONSUMER, commandConsumerMessageId)
+            .setHeader("type", "Test Consumer")
+            .build();
+
+        // when
+        channels.commandConsumer().send(message);
+
+        // then
+        await().untilAsserted(() -> {
+            assertThat(consumerMessage).isNotNull();
+            assertThat(consumerMessage.getHeaders().get("type", String.class)).isEqualTo("Test Send");
+        });
+
+        Message<?> outputMessage = output.receive(1000, bindingResolver.getBindingDestination(COMMAND_RESULTS));
+        assertThat(outputMessage).isNotNull();
+        assertThat(outputMessage.getHeaders().get("type", String.class)).isEqualTo("Test Reply");
+        assertThat(outputMessage.getHeaders().get(COMMAND_CONSUMER, String.class)).isNotNull();
+        assertThat(outputMessage.getHeaders().get(COMMAND_RESULTS, String.class)).isNotNull();
+
+        assertThat(
+            idempotentReceiverMetadataStore.get(COMMAND_CONSUMER.concat(":").concat(commandConsumerMessageId))
+        ).isNotNull();
+
+        consumerMessage = null;
+
+        // when
+        channels.commandConsumer().send(message);
+
+        // then
+        await().untilAsserted(() -> {
+            assertThat(capturedOutput.getAll())
+                .contains(
+                    "Received duplicate message key %s:%s sent to %s input binding".formatted(
+                        COMMAND_CONSUMER,
+                        commandConsumerMessageId,
+                        COMMAND_CONSUMER
+                    )
+                )
+                .contains("Discarding duplicate message for consumer %s".formatted(FUNCTION_PROCESSOR_NAME));
+        });
+
+        await()
+            .pollDelay(Duration.ofSeconds(1))
+            .untilAsserted(() -> {
+                assertThat(consumerMessage).isNull();
+            });
+
+        assertThat(output.receive(1000, bindingResolver.getBindingDestination(COMMAND_RESULTS))).isNull();
+    }
+
+    @Test
+    void idempotentReceiverMetadataStore() {
+        assertThat(idempotentReceiverMetadataStore).isInstanceOf(SimpleTransactionalMetadataStore.class);
     }
 
     protected void send(Message<String> message, String destination) {
