@@ -83,6 +83,44 @@ public class KeycloakClientIT {
     private final String ACTIVITI_USER_ROLE = "ACTIVITI_USER";
     private final String ACTIVITI_ADMIN_ROLE = ACTIVITI_ADMIN;
 
+    @BeforeAll
+    void addDynamicUsers() {
+        deleteDynamicUsers();
+        runInParallel(
+            IntStream.range(0, DYNAMIC_USER_COUNT)
+                .mapToObj(i -> (Runnable) () -> testKeycloakClient.addUser(newDynamicUser(TEST_USER_PREFIX + i)))
+                .toList()
+        );
+
+        String clientId = getIdOfClient(ACTIVITI_CLIENT_ID);
+        KeycloakRoleMapping dynamicRole = testKeycloakClient
+            .getClientRoles(clientId)
+            .stream()
+            .filter(kRole -> kRole.getName().equals(DYNAMIC_ROLE_NAME))
+            .findFirst()
+            .get();
+        runInParallel(
+            findDynamicUsers()
+                .stream()
+                .map(
+                    user ->
+                        (Runnable) () ->
+                            testKeycloakClient.addUserClientRoleMapping(user.getId(), clientId, List.of(dynamicRole))
+                )
+                .toList()
+        );
+    }
+
+    @AfterAll
+    void deleteDynamicUsers() {
+        runInParallel(
+            findDynamicUsers()
+                .stream()
+                .map(user -> (Runnable) () -> testKeycloakClient.deleteUser(user.getId()))
+                .toList()
+        );
+    }
+
     @Test
     public void should_searchUsers() {
         List<KeycloakUser> users = keycloakClient.searchUsers("hr", 0, 50);
@@ -382,44 +420,6 @@ public class KeycloakClientIT {
         );
 
         assertThat(users).hasSize(101);
-    }
-
-    @BeforeAll
-    void addDynamicUsers() {
-        deleteDynamicUsers();
-        runInParallel(
-            IntStream.range(0, DYNAMIC_USER_COUNT)
-                .mapToObj(i -> (Runnable) () -> testKeycloakClient.addUser(newDynamicUser(TEST_USER_PREFIX + i)))
-                .toList()
-        );
-
-        String clientId = getIdOfClient(ACTIVITI_CLIENT_ID);
-        KeycloakRoleMapping dynamicRole = testKeycloakClient
-            .getClientRoles(clientId)
-            .stream()
-            .filter(kRole -> kRole.getName().equals(DYNAMIC_ROLE_NAME))
-            .findFirst()
-            .get();
-        runInParallel(
-            findDynamicUsers()
-                .stream()
-                .map(
-                    user ->
-                        (Runnable) () ->
-                            testKeycloakClient.addUserClientRoleMapping(user.getId(), clientId, List.of(dynamicRole))
-                )
-                .toList()
-        );
-    }
-
-    @AfterAll
-    void deleteDynamicUsers() {
-        runInParallel(
-            findDynamicUsers()
-                .stream()
-                .map(user -> (Runnable) () -> testKeycloakClient.deleteUser(user.getId()))
-                .toList()
-        );
     }
 
     private List<KeycloakUser> findDynamicUsers() {
