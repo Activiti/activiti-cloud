@@ -238,6 +238,14 @@ class VariableRequestSizeLimitFilterTest {
         "POST, /v1/process-instances",
         "POST, /v1/process-instances/123/start",
         "PUT, /admin/v1/process-instances/789/variables",
+        "POST, /v1/tasks/456/complete",
+        "POST, /admin/v1/tasks/456/complete",
+        "POST, /v1/tasks/456/save",
+        "POST, /v1/process-instances/signal",
+        "POST, /v1/process-instances/message",
+        "PUT, /v1/process-instances/message",
+        "POST, /admin/v1/process-instances/message",
+        "PUT, /admin/v1/process-instances/message",
     })
     void should_rejectWithBadRequest_forOversizedBody(String method, String path) throws Exception {
         // Valid JSON padded with whitespace beyond the limit; content length reported as unknown
@@ -272,6 +280,35 @@ class VariableRequestSizeLimitFilterTest {
     void should_applyFilter_forStartCreatedProcessEndpoint() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/v1/process-instances/123/start");
         assertThat(filter.shouldNotFilter(request)).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+        "POST, /v1/tasks/456/complete",
+        "POST, /admin/v1/tasks/456/complete",
+        "POST, /v1/tasks/456/save",
+        "POST, /v1/process-instances/signal",
+        "POST, /v1/process-instances/message",
+        "PUT, /v1/process-instances/message",
+        "POST, /admin/v1/process-instances/message",
+        "PUT, /admin/v1/process-instances/message",
+        "POST, /gateway-prefix/rb/v1/tasks/456/complete",
+    })
+    void should_applyFilter_forTaskAndEventEndpoints(String method, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        assertThat(filter.shouldNotFilter(request)).isFalse();
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @CsvSource({
+        "POST, /v1/tasks/456/claim",
+        "POST, /v1/tasks/456/release",
+        "PUT, /v1/tasks/456",
+        "POST, /v1/process-instances/123/suspend",
+    })
+    void should_skipFilter_forOtherTaskAndProcessEndpoints(String method, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        assertThat(filter.shouldNotFilter(request)).isTrue();
     }
 
     @Test

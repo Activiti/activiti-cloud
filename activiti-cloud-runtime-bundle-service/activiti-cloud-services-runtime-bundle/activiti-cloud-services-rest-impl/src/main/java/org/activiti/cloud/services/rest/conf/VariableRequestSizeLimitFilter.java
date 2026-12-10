@@ -45,7 +45,11 @@ public class VariableRequestSizeLimitFilter extends OncePerRequestFilter {
         "/**/v1/process-instances/*/variables",
         "/**/v1/process-instances/*/variables/**",
         "/**/v1/tasks/*/variables",
-        "/**/v1/tasks/*/variables/**"
+        "/**/v1/tasks/*/variables/**",
+        "/**/v1/tasks/*/complete",
+        "/**/v1/tasks/*/save",
+        "/**/v1/process-instances/signal",
+        "/**/v1/process-instances/message"
     );
 
     private final long maxContentLengthBytes;
@@ -58,7 +62,8 @@ public class VariableRequestSizeLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
-        throws ServletException, IOException {
+        throws ServletException, IOException
+    {
         long declaredLength = request.getContentLengthLong();
         if (exceedsLimit(declaredLength)) {
             reject(request, response, declaredLength);
