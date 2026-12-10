@@ -18,6 +18,10 @@ package org.activiti.cloud.services.identity.keycloak;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.activiti.cloud.services.identity.keycloak.client.KeycloakClient;
 import org.activiti.cloud.services.identity.keycloak.model.KeycloakClientRepresentation;
 import org.activiti.cloud.services.identity.keycloak.model.KeycloakGroup;
@@ -25,7 +29,10 @@ import org.activiti.cloud.services.identity.keycloak.model.KeycloakMappingsRepre
 import org.activiti.cloud.services.identity.keycloak.model.KeycloakRoleMapping;
 import org.activiti.cloud.services.identity.keycloak.model.KeycloakUser;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -44,6 +51,7 @@ import org.testcontainers.shaded.org.awaitility.Awaitility;
     }
 )
 @ContextConfiguration(initializers = { KeycloakContainerApplicationInitializer.class })
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class KeycloakClientIT {
 
     public static final String HR_GROUP_ID = "60c6753b-4f1c-498a-96d2-be6790fae09c";
@@ -57,6 +65,8 @@ public class KeycloakClientIT {
     public static final String DYNAMIC_GROUP_NAME = "dynamic";
     public static final String DYNAMIC_ROLE_NAME = "DYNAMIC_ROLE";
     public static final String TEST_USER_PREFIX = "testKeycloakUser";
+    private static final int DYNAMIC_USER_COUNT = 101;
+    private static final int PARALLEL_CALLS = 10;
 
     @Autowired
     private KeycloakClient keycloakClient;
@@ -72,6 +82,44 @@ public class KeycloakClientIT {
 
     private final String ACTIVITI_USER_ROLE = "ACTIVITI_USER";
     private final String ACTIVITI_ADMIN_ROLE = ACTIVITI_ADMIN;
+
+    @BeforeAll
+    void addDynamicUsers() {
+        deleteDynamicUsers();
+        runInParallel(
+            IntStream.range(0, DYNAMIC_USER_COUNT)
+                .mapToObj(i -> (Runnable) () -> testKeycloakClient.addUser(newDynamicUser(TEST_USER_PREFIX + i)))
+                .toList()
+        );
+
+        String clientId = getIdOfClient(ACTIVITI_CLIENT_ID);
+        KeycloakRoleMapping dynamicRole = testKeycloakClient
+            .getClientRoles(clientId)
+            .stream()
+            .filter(kRole -> kRole.getName().equals(DYNAMIC_ROLE_NAME))
+            .findFirst()
+            .get();
+        runInParallel(
+            findDynamicUsers()
+                .stream()
+                .map(
+                    user ->
+                        (Runnable) () ->
+                            testKeycloakClient.addUserClientRoleMapping(user.getId(), clientId, List.of(dynamicRole))
+                )
+                .toList()
+        );
+    }
+
+    @AfterAll
+    void deleteDynamicUsers() {
+        runInParallel(
+            findDynamicUsers()
+                .stream()
+                .map(user -> (Runnable) () -> testKeycloakClient.deleteUser(user.getId()))
+                .toList()
+        );
+    }
 
     @Test
     public void should_searchUsers() {
@@ -355,52 +403,43 @@ public class KeycloakClientIT {
 
     @Test
     public void should_get101Users_by_groupId() {
-        addUsers(101);
-
         List<KeycloakUser> users = keycloakClient.getUsersByGroupId(DYNAMIC_GROUP_ID, 0, Integer.MAX_VALUE);
 
         assertThat(users).hasSize(101);
-
-        users.forEach(user -> testKeycloakClient.deleteUser(user.getId()));
     }
 
     @Test
     public void should_get101Users_by_Role() {
-        addUsers(101);
-        String clientId = testKeycloakClient.searchClients(ACTIVITI_CLIENT_ID, 0, 1).getFirst().getId();
-        KeycloakRoleMapping kRoleToAdd = assignRole(clientId);
+        String clientId = getIdOfClient(ACTIVITI_CLIENT_ID);
 
         List<KeycloakUser> users = keycloakClient.getUsersClientRoleMapping(
             clientId,
-            kRoleToAdd.getName(),
+            DYNAMIC_ROLE_NAME,
             0,
             Integer.MAX_VALUE
         );
 
         assertThat(users).hasSize(101);
-
-        users.forEach(user -> testKeycloakClient.deleteUser(user.getId()));
     }
 
-    private KeycloakRoleMapping assignRole(String clientId) {
-        KeycloakRoleMapping kRoleToAdd = testKeycloakClient
-            .getClientRoles(clientId)
-            .stream()
-            .filter(kRole -> kRole.getName().equals(DYNAMIC_ROLE_NAME))
-            .findFirst()
-            .get();
-        keycloakClient
-            .searchUsers(TEST_USER_PREFIX, 0, Integer.MAX_VALUE)
-            .forEach(user -> testKeycloakClient.addUserClientRoleMapping(user.getId(), clientId, List.of(kRoleToAdd)));
-        return kRoleToAdd;
+    private List<KeycloakUser> findDynamicUsers() {
+        return testKeycloakClient.searchUsers(TEST_USER_PREFIX, 0, Integer.MAX_VALUE);
     }
 
-    private void addUsers(int userCount) {
-        for (int i = 0; i < userCount; i++) {
-            TestKeycloakUser user = new TestKeycloakUser();
-            user.setUsername(TEST_USER_PREFIX + i);
-            user.setGroups(List.of(DYNAMIC_GROUP_NAME));
-            testKeycloakClient.addUser(user);
+    private TestKeycloakUser newDynamicUser(String username) {
+        TestKeycloakUser user = new TestKeycloakUser();
+        user.setUsername(username);
+        user.setGroups(List.of(DYNAMIC_GROUP_NAME));
+        return user;
+    }
+
+    private void runInParallel(List<Runnable> calls) {
+        try (ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_CALLS)) {
+            calls
+                .stream()
+                .map(call -> CompletableFuture.runAsync(call, executor))
+                .toList()
+                .forEach(CompletableFuture::join);
         }
     }
 
