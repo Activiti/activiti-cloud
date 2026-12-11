@@ -12,6 +12,10 @@
   <name>Activiti Cloud :: Build</name>
   <description>${project.name}</description>
   <properties>
+    <!-- AAE-57695: version property only. Intentionally NOT in dependencyManagement: the BOMs are re-exported to
+         consumers through activiti-cloud-dependencies, and test libraries must not be forced on them.
+         Modules that use rest-assured declare the version explicitly. -->
+    <rest-assured.version>6.0.0</rest-assured.version>
   </properties>
   <modules>
     <module>activiti-cloud-build-dependencies-parent</module>

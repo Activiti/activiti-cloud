@@ -168,6 +168,7 @@
     <dependency>
       <groupId>io.rest-assured</groupId>
       <artifactId>spring-mock-mvc</artifactId>
+      <version>${rest-assured.version}</version>
       <scope>test</scope>
     </dependency>
       <dependency>
