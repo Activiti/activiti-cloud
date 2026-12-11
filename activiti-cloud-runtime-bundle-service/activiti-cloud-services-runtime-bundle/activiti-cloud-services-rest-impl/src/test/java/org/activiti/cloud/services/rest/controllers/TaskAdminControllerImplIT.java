@@ -19,17 +19,25 @@ import static org.activiti.cloud.services.rest.controllers.PageConverterTestUtil
 import static org.activiti.cloud.services.rest.controllers.TaskSamples.buildDefaultAssignedTask;
 import static org.activiti.cloud.services.rest.controllers.TaskSamples.buildTask;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.activiti.api.process.runtime.ProcessAdminRuntime;
 import org.activiti.api.runtime.shared.query.Page;
 import org.activiti.api.runtime.shared.security.PrincipalIdentityProvider;
@@ -39,14 +47,19 @@ import org.activiti.api.task.model.builders.TaskPayloadBuilder;
 import org.activiti.api.task.model.payloads.AssignTaskPayload;
 import org.activiti.api.task.model.payloads.AssignTasksPayload;
 import org.activiti.api.task.model.payloads.UpdateTaskPayload;
+import org.activiti.api.task.model.results.TaskAssignmentResult;
 import org.activiti.api.task.runtime.TaskAdminRuntime;
 import org.activiti.cloud.alfresco.config.AlfrescoWebAutoConfiguration;
 import org.activiti.cloud.services.core.pageable.SpringPageConverter;
 import org.activiti.cloud.services.events.ProcessEngineChannels;
+import org.activiti.cloud.services.events.assignment.TaskAssignmentHistoryContext;
 import org.activiti.cloud.services.events.configuration.CloudEventsAutoConfiguration;
 import org.activiti.cloud.services.events.configuration.ProcessEngineChannelsConfiguration;
 import org.activiti.cloud.services.events.configuration.RuntimeBundleProperties;
 import org.activiti.cloud.services.events.listeners.CloudProcessDeployedProducer;
+import org.activiti.cloud.services.rest.api.payload.AssignTaskWithReasonPayload;
+import org.activiti.cloud.services.rest.api.payload.AssignTasksWithReasonPayload;
+import org.activiti.cloud.services.rest.api.payload.AssignmentReasonPayload;
 import org.activiti.cloud.services.rest.conf.ServicesRestWebMvcAutoConfiguration;
 import org.activiti.cloud.services.rest.config.StreamConfig;
 import org.activiti.common.util.conf.ActivitiCoreCommonUtilAutoConfiguration;
@@ -56,7 +69,11 @@ import org.activiti.engine.RuntimeService;
 import org.activiti.runtime.api.query.impl.PageImpl;
 import org.activiti.spring.process.conf.ProcessExtensionsAutoConfiguration;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -65,8 +82,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.web.config.EnableSpringDataWebSupport;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(TaskAdminControllerImpl.class)
@@ -190,9 +209,41 @@ class TaskAdminControllerImplIT {
     }
 
     @Test
+    void releaseTaskWithReason() throws Exception {
+        given(taskAdminRuntime.release(any())).willReturn(buildTask("my task", Task.TaskStatus.CREATED));
+        AssignmentReasonPayload assignmentReasonPayload = new AssignmentReasonPayload();
+        assignmentReasonPayload.setReason("Work is complete");
+
+        this.mockMvc
+            .perform(
+                post("/admin/v1/tasks/{taskId}/release", 1)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(assignmentReasonPayload))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void assignTask() throws Exception {
         given(taskAdminRuntime.assign(any())).willReturn(buildDefaultAssignedTask());
         AssignTaskPayload assignTaskCmd = TaskPayloadBuilder.assign().withTaskId("1").withAssignee("assignee").build();
+
+        this.mockMvc
+            .perform(
+                post("/admin/v1/tasks/{taskId}/assign", 1)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(assignTaskCmd))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void assignTaskWithReason() throws Exception {
+        given(taskAdminRuntime.assign(any())).willReturn(buildDefaultAssignedTask());
+        AssignTaskWithReasonPayload assignTaskCmd = new AssignTaskWithReasonPayload();
+        assignTaskCmd.setTaskId("1");
+        assignTaskCmd.setAssignee("assignee");
+        assignTaskCmd.setReason("Reassigning work");
 
         this.mockMvc
             .perform(
@@ -218,5 +269,161 @@ class TaskAdminControllerImplIT {
                     .content(mapper.writeValueAsString(assignTasksCmd))
             )
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void assignMultipleTasksWithReason() throws Exception {
+        given(taskAdminRuntime.assignMultiple(any())).willReturn(new PageImpl(List.of(buildDefaultAssignedTask()), 1));
+        AssignTasksWithReasonPayload assignTasksCmd = new AssignTasksWithReasonPayload();
+        assignTasksCmd.setTaskIds(List.of("1"));
+        assignTasksCmd.setAssignee("assignee");
+        assignTasksCmd.setReason("Team workload change");
+
+        this.mockMvc
+            .perform(
+                post("/admin/v1/tasks/assign")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsString(assignTasksCmd))
+            )
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void bulkAssignShouldReturnOneResultPerTaskInRuntimeOrder() throws Exception {
+        Task assignedTask = buildDefaultAssignedTask();
+        given(taskAdminRuntime.assignMultipleWithResults(any())).willReturn(
+            List.of(
+                TaskAssignmentResult.success(assignedTask.getId(), assignedTask),
+                TaskAssignmentResult.failure(
+                    "missing-task",
+                    TaskAssignmentResult.ErrorType.NOT_FOUND,
+                    "Unable to find task for the given id: missing-task"
+                ),
+                TaskAssignmentResult.failure(
+                    "rejected-task",
+                    TaskAssignmentResult.ErrorType.INVALID_ARGUMENT,
+                    "Task rejected-task cannot be assigned to assignee"
+                ),
+                TaskAssignmentResult.failure(
+                    "completed-task",
+                    TaskAssignmentResult.ErrorType.INVALID_STATE,
+                    "Task completed-task is already completed"
+                ),
+                TaskAssignmentResult.failure(
+                    "broken-task",
+                    TaskAssignmentResult.ErrorType.UNEXPECTED,
+                    "Unexpected error while assigning task broken-task"
+                )
+            )
+        );
+
+        this.mockMvc
+            .perform(
+                bulkAssign(
+                    List.of(assignedTask.getId(), "missing-task", "rejected-task", "completed-task", "broken-task"),
+                    "assignee",
+                    null
+                )
+            )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("list.entries[0].entry.taskId", is(assignedTask.getId())))
+            .andExpect(jsonPath("list.entries[0].entry.status", is("SUCCESS")))
+            .andExpect(jsonPath("list.entries[0].entry.task.id", is(assignedTask.getId())))
+            .andExpect(jsonPath("list.entries[0].entry.error").doesNotExist())
+            .andExpect(jsonPath("list.entries[1].entry.taskId", is("missing-task")))
+            .andExpect(jsonPath("list.entries[1].entry.status", is("FAILED")))
+            .andExpect(jsonPath("list.entries[1].entry.task").doesNotExist())
+            .andExpect(jsonPath("list.entries[1].entry.error.code", is(404)))
+            .andExpect(
+                jsonPath(
+                    "list.entries[1].entry.error.message",
+                    is("Unable to find task for the given id: missing-task")
+                )
+            )
+            .andExpect(jsonPath("list.entries[2].entry.taskId", is("rejected-task")))
+            .andExpect(jsonPath("list.entries[2].entry.error.code", is(409)))
+            .andExpect(jsonPath("list.entries[3].entry.taskId", is("completed-task")))
+            .andExpect(jsonPath("list.entries[3].entry.error.code", is(400)))
+            .andExpect(jsonPath("list.entries[4].entry.taskId", is("broken-task")))
+            .andExpect(jsonPath("list.entries[4].entry.error.code", is(500)))
+            .andExpect(
+                jsonPath("list.entries[4].entry.error.message", is("Unexpected error while assigning task broken-task"))
+            );
+    }
+
+    @Test
+    void bulkAssignShouldRecordReasonForRequestedTasksInAssignmentHistory() throws Exception {
+        AtomicReference<TaskAssignmentHistoryContext.Change> changeSeenByRuntime = new AtomicReference<>();
+        given(taskAdminRuntime.assignMultipleWithResults(any())).willAnswer(invocation -> {
+            changeSeenByRuntime.set(TaskAssignmentHistoryContext.currentChange());
+            return List.of();
+        });
+
+        this.mockMvc
+            .perform(bulkAssign(List.of("task-1", "task-2"), "assignee", "Team workload change"))
+            .andExpect(status().isOk());
+
+        assertThat(changeSeenByRuntime.get()).isEqualTo(
+            new TaskAssignmentHistoryContext.Change("ASSIGNED", "Team workload change", Set.of("task-1", "task-2"))
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidBulkAssignRequests")
+    void bulkAssignShouldReturnBadRequestWithoutAssigningWhenRequestIsInvalid(
+        List<String> taskIds,
+        String assignee,
+        String expectedMessage
+    ) throws Exception {
+        this.mockMvc
+            .perform(bulkAssign(taskIds, assignee, null))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("entry.code", is(400)))
+            .andExpect(jsonPath("entry.message", is(expectedMessage)));
+
+        then(taskAdminRuntime).shouldHaveNoInteractions();
+    }
+
+    @Nested
+    @TestPropertySource(properties = "activiti.cloud.rest.bulk-assign.max-items.enabled=false")
+    class BulkAssignWithoutMaxItemsLimit {
+
+        @Test
+        void bulkAssignShouldAcceptMoreTaskIdsThanTheDefaultLimit() throws Exception {
+            given(taskAdminRuntime.assignMultipleWithResults(any())).willReturn(List.of());
+
+            mockMvc.perform(bulkAssign(taskIds(1001), "assignee", null)).andExpect(status().isOk());
+
+            then(taskAdminRuntime).should().assignMultipleWithResults(any());
+        }
+    }
+
+    private static Stream<Arguments> invalidBulkAssignRequests() {
+        return Stream.of(
+            Arguments.of(null, "assignee", "taskIds must not be empty"),
+            Arguments.of(List.of(), "assignee", "taskIds must not be empty"),
+            Arguments.of(Arrays.asList("task-1", null), "assignee", "taskIds must not contain null or blank values"),
+            Arguments.of(List.of("task-1", " "), "assignee", "taskIds must not contain null or blank values"),
+            Arguments.of(taskIds(1001), "assignee", "Exceeded max limit of 1000 elements"),
+            Arguments.of(List.of("task-1"), null, "assignee must not be blank"),
+            Arguments.of(List.of("task-1"), " ", "assignee must not be blank")
+        );
+    }
+
+    private static List<String> taskIds(int count) {
+        return IntStream.rangeClosed(1, count)
+            .mapToObj(index -> "task-" + index)
+            .toList();
+    }
+
+    private MockHttpServletRequestBuilder bulkAssign(List<String> taskIds, String assignee, String reason) {
+        AssignTasksWithReasonPayload payload = new AssignTasksWithReasonPayload();
+        payload.setTaskIds(taskIds);
+        payload.setAssignee(assignee);
+        payload.setReason(reason);
+        return post("/admin/v1/tasks/bulk-assign")
+            .contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.APPLICATION_JSON)
+            .content(mapper.writeValueAsString(payload));
     }
 }
