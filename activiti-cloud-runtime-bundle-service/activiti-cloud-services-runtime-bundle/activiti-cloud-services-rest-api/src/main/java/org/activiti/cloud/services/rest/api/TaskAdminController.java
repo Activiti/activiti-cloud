@@ -25,7 +25,9 @@ import org.activiti.cloud.api.task.model.CloudTask;
 import org.activiti.cloud.services.rest.api.payload.AssignTaskWithReasonPayload;
 import org.activiti.cloud.services.rest.api.payload.AssignTasksWithReasonPayload;
 import org.activiti.cloud.services.rest.api.payload.AssignmentReasonPayload;
+import org.activiti.cloud.services.rest.api.resources.CloudTaskAssignmentResult;
 import org.springframework.data.domain.Pageable;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
@@ -77,4 +79,9 @@ public interface TaskAdminController {
 
     @PostMapping(value = "/assign", consumes = APPLICATION_JSON_VALUE)
     PagedModel<EntityModel<CloudTask>> assign(@Valid @RequestBody AssignTasksWithReasonPayload assignTasksPayload);
+
+    @PostMapping(value = "/bulk-assign", consumes = APPLICATION_JSON_VALUE)
+    CollectionModel<EntityModel<CloudTaskAssignmentResult>> bulkAssign(
+        @Valid @RequestBody AssignTasksWithReasonPayload assignTasksPayload
+    );
 }
