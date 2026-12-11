@@ -68,6 +68,8 @@ public class TaskAdminControllerImpl implements TaskAdminController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TaskAdminControllerImpl.class);
 
+    private static final String ASSIGNED = "ASSIGNED";
+
     private final TaskAdminRuntime taskAdminRuntime;
 
     private final TaskRepresentationModelAssembler taskRepresentationModelAssembler;
@@ -183,7 +185,7 @@ public class TaskAdminControllerImpl implements TaskAdminController {
             assignTaskPayload.setTaskId(taskId);
         }
         return TaskAssignmentHistoryContext.withChange(
-            "ASSIGNED",
+            ASSIGNED,
             assignTaskPayload == null ? null : assignTaskPayload.getReason(),
             Collections.singleton(taskId),
             () -> taskRepresentationModelAssembler.toModel(taskAdminRuntime.assign(assignTaskPayload))
@@ -194,7 +196,7 @@ public class TaskAdminControllerImpl implements TaskAdminController {
     public PagedModel<EntityModel<CloudTask>> assign(@RequestBody AssignTasksWithReasonPayload assignTasksPayload) {
         TaskControllerLoggingHelper.logTaskAttempt(LOGGER, "assign multiple tasks");
         return TaskAssignmentHistoryContext.withChange(
-            "ASSIGNED",
+            ASSIGNED,
             assignTasksPayload == null ? null : assignTasksPayload.getReason(),
             assignTasksPayload == null || assignTasksPayload.getTaskIds() == null
                 ? List.of()
@@ -218,7 +220,7 @@ public class TaskAdminControllerImpl implements TaskAdminController {
         TaskControllerLoggingHelper.logTaskAttempt(LOGGER, "bulk assign tasks");
         validateBulkAssignPayload(assignTasksPayload);
         List<TaskAssignmentResult> results = TaskAssignmentHistoryContext.withChange(
-            "ASSIGNED",
+            ASSIGNED,
             assignTasksPayload.getReason(),
             assignTasksPayload.getTaskIds(),
             () -> taskAdminRuntime.assignMultipleWithResults(assignTasksPayload)

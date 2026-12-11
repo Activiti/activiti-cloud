@@ -28,8 +28,6 @@ public class CloudTaskAssignmentResult {
     private CloudTask task;
     private ActivitiErrorMessage error;
 
-    public CloudTaskAssignmentResult() {}
-
     public String getTaskId() {
         return taskId;
     }
