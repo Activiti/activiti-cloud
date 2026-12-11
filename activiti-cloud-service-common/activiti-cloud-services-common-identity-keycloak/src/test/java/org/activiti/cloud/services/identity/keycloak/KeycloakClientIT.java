@@ -47,7 +47,7 @@ import org.testcontainers.shaded.org.awaitility.Awaitility;
     properties = {
         "keycloak.realm=activiti",
         "keycloak.use-resource-role-mappings=false",
-        "identity.client.cache.cacheExpireAfterWrite=PT5s",
+        "identity.client.cache.cacheExpireAfterWrite=PT1s",
     }
 )
 @ContextConfiguration(initializers = { KeycloakContainerApplicationInitializer.class })
