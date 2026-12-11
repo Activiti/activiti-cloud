@@ -46,6 +46,7 @@ import org.activiti.cloud.api.process.model.impl.CandidateUser;
 import org.activiti.cloud.api.task.model.CloudTask;
 import org.activiti.cloud.api.task.model.events.CloudTaskAssignedEvent;
 import org.activiti.cloud.services.rest.api.payload.AssignTaskWithReasonPayload;
+import org.activiti.cloud.services.rest.api.payload.AssignTasksWithReasonPayload;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.services.test.identity.IdentityTokenProducer;
 import org.activiti.cloud.starter.tests.helper.ProcessDefinitionRestTemplate;
@@ -70,6 +71,7 @@ import org.springframework.messaging.Message;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(
@@ -617,6 +619,68 @@ public class TasksIT {
     }
 
     @Test
+    public void adminShouldBulkAssignTasksAndReportResultPerTask() {
+        //given
+        String firstTaskId = startSimpleProcessAndGetTask().getId();
+        String secondTaskId = startSimpleProcessAndGetTask().getId();
+        CloudTask completedTask = startSimpleProcessAndGetTask();
+        identityTokenProducer.withTestUser("testadmin");
+        taskRestTemplate.adminComplete(completedTask);
+        outputDestination.clear();
+
+        AssignTasksWithReasonPayload bulkAssignment = new AssignTasksWithReasonPayload();
+        bulkAssignment.setTaskIds(List.of(firstTaskId, completedTask.getId(), "unknown-id", secondTaskId));
+        bulkAssignment.setAssignee("hruser");
+        bulkAssignment.setReason("Team workload change");
+
+        //when
+        ResponseEntity<JsonNode> responseEntity = taskRestTemplate.adminBulkAssignTasks(bulkAssignment);
+
+        //then
+        assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(
+            responseEntity
+                .getBody()
+                .at("/list/entries")
+                .valueStream()
+                .map(entry -> entry.get("entry"))
+        )
+            .extracting(
+                entry -> entry.get("taskId").asString(),
+                entry -> entry.get("status").asString(),
+                entry -> entry.at("/task/assignee").asString(null),
+                entry -> entry.at("/error/code").asInt(0)
+            )
+            .containsExactly(
+                tuple(firstTaskId, "SUCCESS", "hruser", 0),
+                tuple(completedTask.getId(), "FAILED", null, 404),
+                tuple("unknown-id", "FAILED", null, 404),
+                tuple(secondTaskId, "SUCCESS", "hruser", 0)
+            );
+        assertThat(taskRestTemplate.adminGetTask(firstTaskId).getBody().getAssignee()).isEqualTo("hruser");
+        assertThat(taskRestTemplate.adminGetTask(secondTaskId).getBody().getAssignee()).isEqualTo("hruser");
+
+        List<CloudTaskAssignedEvent> events = new ArrayList<>();
+        Message<byte[]> message;
+        while ((message = outputDestination.receive(1000, "engineEvents")) != null) {
+            for (CloudRuntimeEvent<?, ?> event : objectMapper.readValue(
+                message.getPayload(),
+                CloudRuntimeEvent[].class
+            )) {
+                if (event instanceof CloudTaskAssignedEvent assigned) {
+                    events.add(assigned);
+                }
+            }
+        }
+        assertThat(events)
+            .extracting(event -> event.getEntity().getId(), CloudTaskAssignedEvent::getReason)
+            .containsExactlyInAnyOrder(
+                tuple(firstTaskId, "Team workload change"),
+                tuple(secondTaskId, "Team workload change")
+            );
+    }
+
+    @Test
     public void shouldAddUserCandidateAndClaimTaskAnotherUser() {
         //given
         ResponseEntity<CloudProcessInstance> processInstanceEntity = processInstanceRestTemplate.startProcess(
@@ -952,6 +1016,13 @@ public class TasksIT {
         assertThat(cloudVariableInstance).isNotNull();
         Object value = cloudVariableInstance.getValue();
         assertThat(value).isNull();
+    }
+
+    private CloudTask startSimpleProcessAndGetTask() {
+        ResponseEntity<CloudProcessInstance> processInstanceEntity = processInstanceRestTemplate.startProcess(
+            processDefinitionIds.get(SIMPLE_PROCESS)
+        );
+        return processInstanceRestTemplate.getTasks(processInstanceEntity).getBody().iterator().next();
     }
 
     private Optional<CloudVariableInstance> getVariableInstance(
