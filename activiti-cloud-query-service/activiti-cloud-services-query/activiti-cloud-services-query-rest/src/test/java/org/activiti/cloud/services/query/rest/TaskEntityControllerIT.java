@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.querydsl.core.types.Predicate;
 import jakarta.persistence.EntityManagerFactory;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
@@ -207,6 +209,24 @@ class TaskEntityControllerIT {
             .perform(get("/v1/tasks/{taskId}", taskEntity.getId()).accept(MediaType.APPLICATION_JSON_VALUE))
             //then
             .andExpect(status().isOk());
+    }
+
+    @Test
+    void should_exposeLastVariableCleanupInTaskResponse() throws Exception {
+        TaskEntity task = spy(buildDefaultTask());
+        Instant cleanupTime = Instant.parse("2026-12-02T09:30:00Z");
+        given(task.getLastVariableCleanup()).willReturn(cleanupTime);
+        String taskId = task.getId();
+        given(entityFinder.findById(eq(taskRepository), eq(taskId), anyString())).willReturn(task);
+        Predicate restriction = mock(Predicate.class);
+        given(taskLookupRestrictionService.restrictToInvolvedUsersQuery(any())).willReturn(restriction);
+        given(taskRepository.existsInProcessInstanceScope(restriction)).willReturn(true);
+        given(securityManager.getAuthenticatedUserId()).willReturn("testuser");
+
+        mockMvc
+            .perform(get("/v1/tasks/{taskId}", task.getId()).accept(MediaType.APPLICATION_JSON))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("entry.lastVariableCleanup").value(cleanupTime.toString()));
     }
 
     @Test
