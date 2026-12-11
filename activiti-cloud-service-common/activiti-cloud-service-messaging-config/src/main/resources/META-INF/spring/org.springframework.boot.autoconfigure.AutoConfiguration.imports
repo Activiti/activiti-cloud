@@ -6,3 +6,5 @@ org.activiti.cloud.common.messaging.config.FunctionBindingConfiguration
 org.activiti.cloud.common.messaging.config.InputBindingConfiguration
 org.activiti.cloud.common.messaging.config.OutputBindingConfiguration
 org.activiti.cloud.common.messaging.config.StatefulRetryContainerCustomizerConfiguration
+org.activiti.cloud.common.messaging.outbox.OutboxAutoConfiguration
+org.activiti.cloud.common.messaging.config.IdempotentReceiverAutoConfiguration
