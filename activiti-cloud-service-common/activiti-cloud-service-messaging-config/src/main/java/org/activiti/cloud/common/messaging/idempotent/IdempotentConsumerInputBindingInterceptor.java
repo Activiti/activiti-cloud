@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.idempotent;
 
 import static org.springframework.integration.IntegrationMessageHeaderAccessor.DUPLICATE_MESSAGE;
 
 import java.time.Instant;
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.integration.metadata.ConcurrentMetadataStore;
@@ -28,27 +28,27 @@ import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.support.ChannelInterceptor;
 
-public class IdempotentReceiverInputBindingInterceptor implements ChannelInterceptor {
+public class IdempotentConsumerInputBindingInterceptor implements ChannelInterceptor {
 
-    private static final Logger log = LoggerFactory.getLogger(IdempotentReceiverInputBindingInterceptor.class);
+    private static final Logger log = LoggerFactory.getLogger(IdempotentConsumerInputBindingInterceptor.class);
 
     private final ConcurrentMetadataStore metadataStore;
     private final String bindingName;
-    private final IdempotentReceiverKey idempotentReceiverKey;
+    private final IdempotentConsumer idempotentConsumer;
 
-    public IdempotentReceiverInputBindingInterceptor(
+    public IdempotentConsumerInputBindingInterceptor(
         ConcurrentMetadataStore metadataStore,
         String bindingName,
-        IdempotentReceiverKey idempotentReceiverKey
+        IdempotentConsumer idempotentConsumer
     ) {
         this.metadataStore = metadataStore;
         this.bindingName = bindingName;
-        this.idempotentReceiverKey = idempotentReceiverKey;
+        this.idempotentConsumer = idempotentConsumer;
     }
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
-        String idempotentKey = message.getHeaders().get(this.idempotentReceiverKey.value(), String.class);
+        String idempotentKey = message.getHeaders().get(this.idempotentConsumer.value(), String.class);
 
         if (idempotentKey == null) {
             return message;
@@ -82,7 +82,7 @@ public class IdempotentReceiverInputBindingInterceptor implements ChannelInterce
             Boolean isDuplicate = message.getHeaders().get(DUPLICATE_MESSAGE, Boolean.class);
 
             if (!Boolean.TRUE.equals(isDuplicate)) {
-                String key = message.getHeaders().get(idempotentReceiverKey.value(), String.class);
+                String key = message.getHeaders().get(idempotentConsumer.value(), String.class);
                 if (key != null) {
                     metadataStore.remove(idempotentMessageId(key));
                 }

@@ -14,16 +14,18 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.idempotent;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
+import org.activiti.cloud.common.messaging.config.FunctionAnnotationService;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.common.messaging.functional.InputBinding;
 import org.activiti.cloud.common.messaging.functional.OutputBinding;
+import org.activiti.cloud.common.messaging.spring.integration.SimpleTransactionalMetadataStore;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,23 +47,23 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 @AutoConfiguration
-@ConditionalOnProperty(name = "activiti.cloud.messaging.idempotent-receiver.enabled", matchIfMissing = true)
-public class IdempotentReceiverAutoConfiguration {
+@ConditionalOnProperty(name = "activiti.cloud.messaging.idempotent-consumer.enabled", matchIfMissing = true)
+public class IdempotentConsumerAutoConfiguration {
 
     @Configuration
-    @ConditionalOnMissingBean(annotation = IdempotentReceiverMetadataStore.class)
+    @ConditionalOnMissingBean(annotation = IdempotentConsumerMetadataStore.class)
     @ConditionalOnClass(Caffeine.class)
     @ConditionalOnProperty(
-        name = "activiti.cloud.messaging.idempotent-receiver.caffeine.enabled",
+        name = "activiti.cloud.messaging.idempotent-consumer.caffeine.enabled",
         matchIfMissing = true
     )
     static class CaffeineMetadataStoreConfiguration {
 
         @Bean
-        public Cache<String, String> idempotentReceiverMetadataStoreCache(
-            @Value("${activiti.cloud.messaging.idempotent-receiver.caffeine.maximum-size:10000}") Integer maximumSize,
+        public Cache<String, String> idempotentConsumerMetadataStoreCache(
+            @Value("${activiti.cloud.messaging.idempotent-consumer.caffeine.maximum-size:10000}") Integer maximumSize,
             @Value(
-                "${activiti.cloud.messaging.idempotent-receiver.caffeine.expire-after-write:PT12H}"
+                "${activiti.cloud.messaging.idempotent-consumer.caffeine.expire-after-write:PT12H}"
             ) Duration expireAfterWrite
         ) {
             return Caffeine.newBuilder()
@@ -71,39 +73,39 @@ public class IdempotentReceiverAutoConfiguration {
         }
 
         @Bean
-        @IdempotentReceiverMetadataStore
-        ConcurrentMetadataStore idempotentReceiverMetadataStore(
-            Cache<String, String> idempotentReceiverMetadataStoreCache
+        @IdempotentConsumerMetadataStore
+        ConcurrentMetadataStore idempotentConsumerMetadataStore(
+            Cache<String, String> idempotentConsumerMetadataStoreCache
         ) {
             return new SimpleTransactionalMetadataStore(
-                new SimpleMetadataStore(idempotentReceiverMetadataStoreCache.asMap())
+                new SimpleMetadataStore(idempotentConsumerMetadataStoreCache.asMap())
             );
         }
     }
 
     @Bean
-    IdempotentReceiverKeyAspect idempotentReceiverAspect(
-        @IdempotentReceiverMetadataStore ConcurrentMetadataStore idempotentReceiverMetadataStore,
+    IdempotentConsumerAspect idempotentConsumerAspect(
+        @IdempotentConsumerMetadataStore ConcurrentMetadataStore idempotentConsumerMetadataStore,
         ObjectProvider<PlatformTransactionManager> transactionManager
     ) {
         final var transactionTemplate = new TransactionTemplate(
             transactionManager.getIfAvailable(PseudoTransactionManager::new)
         );
 
-        return new IdempotentReceiverKeyAspect(idempotentReceiverMetadataStore, transactionTemplate);
+        return new IdempotentConsumerAspect(idempotentConsumerMetadataStore, transactionTemplate);
     }
 
     @Bean
-    IdempotentReceiverInterceptorFactory idempotentReceiverInterceptorFactory(
-        @IdempotentReceiverMetadataStore ConcurrentMetadataStore idempotentReceiverMetadataStore
+    IdempotentConsumerInterceptorFactory idempotentConsumerInterceptorFactory(
+        @IdempotentConsumerMetadataStore ConcurrentMetadataStore idempotentReceiverMetadataStore
     ) {
-        return new IdempotentReceiverInterceptorFactory(idempotentReceiverMetadataStore);
+        return new IdempotentConsumerInterceptorFactory(idempotentReceiverMetadataStore);
     }
 
     @Bean
-    public BeanPostProcessor idempotentReceiverInputBindingPostProcessor(
+    public BeanPostProcessor idempotentConsumerInputBindingPostProcessor(
         FunctionAnnotationService functionAnnotationService,
-        @IdempotentReceiverMetadataStore ConcurrentMetadataStore idempotentReceiverMetadataStore
+        @IdempotentConsumerMetadataStore ConcurrentMetadataStore idempotentConsumerMetadataStore
     ) {
         return new BeanPostProcessor() {
             @Override
@@ -113,15 +115,15 @@ public class IdempotentReceiverAutoConfiguration {
                         functionAnnotationService.findAnnotationOnBean(beanName, InputBinding.class)
                     ).ifPresent(inputBinding ->
                         Optional.ofNullable(
-                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentReceiverKey.class)
+                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentConsumer.class)
                         )
                             .filter(idempotentKey -> StringUtils.hasText(idempotentKey.value()))
                             .ifPresent(idempotentKey ->
                                 InterceptableChannel.class
                                     .cast(messageChannel)
                                     .addInterceptor(
-                                        new IdempotentReceiverInputBindingInterceptor(
-                                            idempotentReceiverMetadataStore,
+                                        new IdempotentConsumerInputBindingInterceptor(
+                                            idempotentConsumerMetadataStore,
                                             beanName,
                                             idempotentKey
                                         )
@@ -136,7 +138,7 @@ public class IdempotentReceiverAutoConfiguration {
     }
 
     @Bean
-    public BeanPostProcessor idempotentReceiverOutputBindingPostProcessor(
+    public BeanPostProcessor idempotentConsumerOutputBindingPostProcessor(
         FunctionAnnotationService functionAnnotationService
     ) {
         return new BeanPostProcessor() {
@@ -147,12 +149,12 @@ public class IdempotentReceiverAutoConfiguration {
                         functionAnnotationService.findAnnotationOnBean(beanName, OutputBinding.class)
                     ).ifPresent(outputBinding ->
                         Optional.ofNullable(
-                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentReceiverKey.class)
+                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentConsumer.class)
                         )
                             .filter(it -> StringUtils.hasText(it.value()))
                             .ifPresent(idempotentKey ->
                                 directChannel.addInterceptor(
-                                    new IdempotentReceiverOutputBindingInterceptor(idempotentKey)
+                                    new IdempotentConsumerOutputBindingInterceptor(idempotentKey)
                                 )
                             )
                     );

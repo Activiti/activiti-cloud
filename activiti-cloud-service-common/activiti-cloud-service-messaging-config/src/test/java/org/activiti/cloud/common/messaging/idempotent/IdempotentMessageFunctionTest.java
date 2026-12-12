@@ -14,17 +14,20 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.idempotent;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.integration.IntegrationMessageHeaderAccessor.DUPLICATE_MESSAGE;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.activiti.cloud.common.messaging.spring.integration.SimpleTransactionalMetadataStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -245,16 +248,28 @@ class IdempotentMessageFunctionTest {
         });
     }
 
-    @ParameterizedTest(name = "[{index}] {0} -> throws when header missing")
+    @ParameterizedTest(name = "[{index}] {0} -> not throws when header missing")
     @MethodSource("handlerTypes")
-    void shouldThrowWhenIdempotencyHeaderIsMissing(String handlerType, HandlerFactory factory, boolean returnsOutput) {
-        var handler = factory.create(msg -> "ok", metadataStore, transactionTemplate);
+    void shouldNotThrowWhenIdempotencyHeaderIsMissing(
+        String handlerType,
+        HandlerFactory factory,
+        boolean returnsOutput
+    ) {
+        final var result = new AtomicReference<String>();
+        var handler = factory.create(
+            msg -> {
+                result.set("ok");
+                return result.get();
+            },
+            metadataStore,
+            transactionTemplate
+        );
         Message<String> message = MessageBuilder.withPayload("order-1").build();
 
-        assertThatThrownBy(() -> handler.apply(message))
-            .isInstanceOf(IllegalArgumentException.class)
-            .hasMessageContaining(HEADER_NAME);
+        assertThatCode(() -> handler.apply(message)).doesNotThrowAnyException();
+
         assertThat(transactionManager.getBeginCount()).isZero();
+        assertThat(result).hasValue("ok");
     }
 
     @Test

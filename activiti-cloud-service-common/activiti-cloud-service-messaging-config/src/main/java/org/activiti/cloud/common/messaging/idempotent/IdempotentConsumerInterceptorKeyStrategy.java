@@ -14,19 +14,19 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.idempotent;
 
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.integration.handler.MessageProcessor;
 import org.springframework.messaging.Message;
 
-public class IdempotentReceiverInterceptorKeyStrategy implements MessageProcessor<String> {
+public class IdempotentConsumerInterceptorKeyStrategy implements MessageProcessor<String> {
 
     private final String headerName;
     private final String bindingPrefix;
 
-    public IdempotentReceiverInterceptorKeyStrategy(String headerName, String bindingPrefix) {
+    public IdempotentConsumerInterceptorKeyStrategy(String headerName, String bindingPrefix) {
         this.headerName = headerName;
         this.bindingPrefix = bindingPrefix;
     }

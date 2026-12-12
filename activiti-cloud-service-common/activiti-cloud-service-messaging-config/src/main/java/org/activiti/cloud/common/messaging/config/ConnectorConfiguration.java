@@ -20,6 +20,7 @@ import static org.springframework.integration.handler.LoggingHandler.Level.DEBUG
 import java.lang.reflect.Type;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Timer;
@@ -38,9 +39,15 @@ import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
 import org.activiti.cloud.common.messaging.functional.Connector;
 import org.activiti.cloud.common.messaging.functional.ConnectorBinding;
 import org.activiti.cloud.common.messaging.functional.ConsumerConnector;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
+import org.activiti.cloud.common.messaging.idempotent.IdempotentConsumerHandleMessageAdvice;
+import org.activiti.cloud.common.messaging.idempotent.IdempotentConsumerInterceptorFactory;
+import org.aopalliance.aop.Advice;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -65,11 +72,14 @@ import org.springframework.integration.dsl.IntegrationFlow;
 import org.springframework.integration.dsl.IntegrationFlowDefinition;
 import org.springframework.integration.dsl.context.IntegrationFlowContext;
 import org.springframework.integration.filter.ExpressionEvaluatingSelector;
+import org.springframework.integration.transaction.PseudoTransactionManager;
+import org.springframework.integration.transaction.TransactionInterceptorBuilder;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.support.ErrorMessage;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.util.StringUtils;
 
 @AutoConfiguration(
@@ -126,7 +136,9 @@ public class ConnectorConfiguration extends AbstractFunctionalBindingConfigurati
         AsyncTaskExecutor connectorAsyncTaskExecutor,
         BiFunction<Message<?>, ConnectorBinding, Duration> connectorIntegrationResultTimeoutResolver,
         @Value("${activiti.connector.retry.default.max:-1}") int defaultMaxRetry,
-        @Value("${activiti.connector.retry.default.delay:0}") Long defaultRetryDelay
+        @Value("${activiti.connector.retry.default.delay:0}") Long defaultRetryDelay,
+        ObjectProvider<PlatformTransactionManager> transactionManagerObjectProvider,
+        IdempotentConsumerInterceptorFactory idempotentConsumerInterceptorFactory
     ) {
         return new BeanPostProcessor() {
             @Override
@@ -151,6 +163,27 @@ public class ConnectorConfiguration extends AbstractFunctionalBindingConfigurati
                             : beanName;
 
                         registerFunctionRegistration(functionDefinition, functionRegistration);
+
+                        final var advices = new ArrayList<MethodInterceptor>();
+
+                        Optional.ofNullable(
+                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentConsumer.class)
+                        ).ifPresent(idempotentConsumer -> {
+                            final var transactionManager = transactionManagerObjectProvider.getIfAvailable(
+                                PseudoTransactionManager::new
+                            );
+                            advices.add(
+                                new TransactionInterceptorBuilder(true).transactionManager(transactionManager).build()
+                            );
+                            advices.add(
+                                idempotentConsumerInterceptorFactory.apply(
+                                    idempotentConsumer.value(),
+                                    connectorBinding.input()
+                                )
+                            );
+                        });
+
+                        advices.add(new IdempotentConsumerHandleMessageAdvice(beanName));
 
                         GenericHandler<Message> handler = (message, headers) -> {
                             FunctionInvocationWrapper function = functionFromDefinition(functionDefinition);
@@ -291,7 +324,7 @@ public class ConnectorConfiguration extends AbstractFunctionalBindingConfigurati
                                     .discardChannel(CONNECTOR_BINDING_SELECTOR_DISCARD_CHANNEL)
                                     .throwExceptionOnRejection(false)
                             )
-                            .handle(Message.class, handler, spec -> spec.advice())
+                            .handle(Message.class, handler, spec -> spec.advice(advices.toArray(Advice[]::new)))
                             .log(DEBUG, beanName + ".integrationResult")
                             .bridge()
                             .get();

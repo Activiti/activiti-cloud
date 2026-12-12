@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.idempotent;
 
 import java.util.function.BiFunction;
 import org.springframework.integration.handler.MessageProcessor;
@@ -23,18 +23,18 @@ import org.springframework.integration.metadata.ConcurrentMetadataStore;
 import org.springframework.integration.selector.MetadataStoreSelector;
 import org.springframework.messaging.Message;
 
-public class IdempotentReceiverInterceptorFactory implements BiFunction<String, String, IdempotentReceiverInterceptor> {
+public class IdempotentConsumerInterceptorFactory implements BiFunction<String, String, IdempotentReceiverInterceptor> {
 
     private final ConcurrentMetadataStore metadataStore;
 
-    public IdempotentReceiverInterceptorFactory(ConcurrentMetadataStore metadataStore) {
+    public IdempotentConsumerInterceptorFactory(ConcurrentMetadataStore metadataStore) {
         this.metadataStore = metadataStore;
     }
 
     @Override
     public IdempotentReceiverInterceptor apply(String idempotentKey, String bindingName) {
         final var metadataStoreSelector = new PassthroughMetadataStoreSelector(
-            new IdempotentReceiverInterceptorKeyStrategy(idempotentKey, bindingName),
+            new IdempotentConsumerInterceptorKeyStrategy(idempotentKey, bindingName),
             metadataStore
         );
 

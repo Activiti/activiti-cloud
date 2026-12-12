@@ -15,7 +15,7 @@
  */
 package org.activiti.cloud.services.events;
 
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.common.messaging.functional.InputBinding;
 import org.activiti.cloud.common.messaging.functional.OutputBinding;
 import org.springframework.integration.dsl.MessageChannels;
@@ -41,7 +41,7 @@ public interface ProcessEngineChannels {
         return MessageChannels.direct(COMMAND_RESULTS).getObject();
     }
 
-    @IdempotentReceiverKey(AUDIT_PRODUCER)
+    @IdempotentConsumer(AUDIT_PRODUCER)
     @OutputBinding(AUDIT_PRODUCER)
     default MessageChannel auditProducer() {
         return MessageChannels.direct(AUDIT_PRODUCER).getObject();

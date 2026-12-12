@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package org.activiti.cloud.common.messaging.config;
+package org.activiti.cloud.common.messaging.spring.integration;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -31,7 +31,7 @@ public class SimpleTransactionalMetadataStore implements ConcurrentMetadataStore
 
     private final ConcurrentMetadataStore delegate;
 
-    SimpleTransactionalMetadataStore(ConcurrentMetadataStore delegate) {
+    public SimpleTransactionalMetadataStore(ConcurrentMetadataStore delegate) {
         this.delegate = delegate;
     }
 
@@ -80,7 +80,7 @@ public class SimpleTransactionalMetadataStore implements ConcurrentMetadataStore
         return metadataSync.getInsertedKeys();
     }
 
-    private class MetadataRollbackSynchronization implements TransactionSynchronization {
+    class MetadataRollbackSynchronization implements TransactionSynchronization {
 
         private final Set<String> insertedKeys;
 

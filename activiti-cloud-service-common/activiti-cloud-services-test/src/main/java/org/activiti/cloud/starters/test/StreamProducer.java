@@ -15,7 +15,7 @@
  */
 package org.activiti.cloud.starters.test;
 
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.common.messaging.functional.OutputBinding;
 import org.springframework.integration.dsl.MessageChannels;
 import org.springframework.messaging.MessageChannel;
@@ -23,7 +23,7 @@ import org.springframework.messaging.MessageChannel;
 public interface StreamProducer {
     String PRODUCER = "producer";
 
-    @IdempotentReceiverKey("auditProducer")
+    @IdempotentConsumer("auditProducer")
     @OutputBinding(PRODUCER)
     default MessageChannel producer() {
         return MessageChannels.direct(PRODUCER).getObject();

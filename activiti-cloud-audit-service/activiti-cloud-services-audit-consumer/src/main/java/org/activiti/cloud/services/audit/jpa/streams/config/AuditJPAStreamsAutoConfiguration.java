@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannelHandler;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannels;
@@ -58,7 +58,7 @@ public class AuditJPAStreamsAutoConfiguration {
     }
 
     @Bean
-    @IdempotentReceiverKey("auditProducer")
+    @IdempotentConsumer("auditProducer")
     @FunctionBinding(input = AuditConsumerChannels.AUDIT_CONSUMER)
     public Consumer<Message<List<CloudRuntimeEvent<?, ?>>>> auditConsumerChannelHandlerConsumer(
         IntegrationFlow partitionedAuditConsumerIntegrationFlow
