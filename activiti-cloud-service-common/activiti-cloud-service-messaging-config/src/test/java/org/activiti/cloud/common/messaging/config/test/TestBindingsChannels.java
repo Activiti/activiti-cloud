@@ -15,7 +15,6 @@
  */
 package org.activiti.cloud.common.messaging.config.test;
 
-import org.activiti.cloud.common.messaging.functional.IdempotentReceiverKey;
 import org.activiti.cloud.common.messaging.functional.InputBinding;
 import org.activiti.cloud.common.messaging.functional.OutputBinding;
 import org.springframework.integration.dsl.MessageChannels;
@@ -48,7 +47,6 @@ public interface TestBindingsChannels {
     String INTEGRATION_RESULT_TYPED_CONSUMER = "integrationResultTypedConsumer";
 
     @InputBinding(value = COMMAND_CONSUMER)
-    @IdempotentReceiverKey(COMMAND_CONSUMER)
     default SubscribableChannel commandConsumer() {
         return MessageChannels.publishSubscribe(COMMAND_CONSUMER).getObject();
     }
@@ -63,14 +61,12 @@ public interface TestBindingsChannels {
         return MessageChannels.publishSubscribe(AUDIT_CONSUMER).getObject();
     }
 
-    @OutputBinding(value = COMMAND_RESULTS)
-    @IdempotentReceiverKey(COMMAND_RESULTS)
+    @OutputBinding(COMMAND_RESULTS)
     default MessageChannel commandResults() {
         return MessageChannels.direct(COMMAND_RESULTS).getObject();
     }
 
-    @OutputBinding(value = AUDIT_PRODUCER)
-    @IdempotentReceiverKey(AUDIT_PRODUCER)
+    @OutputBinding(AUDIT_PRODUCER)
     default MessageChannel auditProducer() {
         return MessageChannels.direct(AUDIT_PRODUCER).getObject();
     }

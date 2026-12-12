@@ -205,7 +205,7 @@ abstract class AbstractIdempotentMessageHandler<R> implements MethodInterceptor 
         this.functionName = functionName;
         this.headerName = headerName;
         this.bindingPrefix = bindingPrefix;
-        this.idempotentKeyStrategy = new IdempotentReceiverInterceptorKeyStrategy(headerName, functionName);
+        this.idempotentKeyStrategy = new IdempotentReceiverInterceptorKeyStrategy(headerName, bindingPrefix);
         this.messageSelector = new MetadataStoreSelector(this.idempotentKeyStrategy, metadataStore);
     }
 
@@ -232,23 +232,23 @@ abstract class AbstractIdempotentMessageHandler<R> implements MethodInterceptor 
             return null;
         }
 
-        return transactionTemplate.execute(status -> {
-            final var accept = messageSelector.accept(message);
+        return transactionTemplate.execute(txStatus -> {
+            final var accepted = messageSelector.accept(message);
 
-            if (!accept) {
+            if (!accepted) {
                 log.warn(
                     "Discarding duplicate message for consumer {} binding {} with key {}",
                     functionName,
                     bindingPrefix,
                     storeKey
                 );
-                return null; // Returning null drops outbound message in Spring Cloud Stream
+                return null; // Returning null drops message in Spring Cloud Stream
             }
 
             try {
                 return action.apply(message);
             } catch (Throwable ex) {
-                status.setRollbackOnly();
+                txStatus.setRollbackOnly();
                 throw ex;
             }
         });

@@ -122,7 +122,7 @@ class IdempotentMessageFunctionTest {
         assertThat(transactionManager.getBeginCount()).isEqualTo(shouldExecute ? 1 : 0);
         assertThat(transactionManager.getCommitCount()).isEqualTo(shouldExecute ? 1 : 0);
 
-        String storedTimestamp = metadataStore.get(FUNCTION_NAME + ":" + headerKey);
+        String storedTimestamp = metadataStore.get(BINDING_PREFIX + ":" + headerKey);
         if (shouldExecute) {
             assertThat(storedTimestamp).isNotNull();
         } else {
@@ -171,7 +171,7 @@ class IdempotentMessageFunctionTest {
 
         assertThat(transactionManager.getRollbackCount()).isEqualTo(1);
         assertThat(transactionManager.getCommitCount()).isZero();
-        assertThat(metadataStore.get(FUNCTION_NAME + ":key-retry")).isNull();
+        assertThat(metadataStore.get(BINDING_PREFIX + ":key-retry")).isNull();
 
         // 2. Second attempt succeeds and commits
         String retryResult = handler.apply(message);
@@ -179,7 +179,7 @@ class IdempotentMessageFunctionTest {
         assertThat(retryResult).isEqualTo(returnsOutput ? "recovered" : null);
         assertThat(attempts.get()).isEqualTo(2);
         assertThat(transactionManager.getCommitCount()).isEqualTo(1);
-        assertThat(metadataStore.get(FUNCTION_NAME + ":key-retry")).isNotNull();
+        assertThat(metadataStore.get(BINDING_PREFIX + ":key-retry")).isNotNull();
     }
 
     static Stream<Arguments> failureScenarios() {
