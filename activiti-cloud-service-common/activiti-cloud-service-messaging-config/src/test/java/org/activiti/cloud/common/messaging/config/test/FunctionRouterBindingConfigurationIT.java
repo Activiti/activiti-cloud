@@ -134,6 +134,7 @@ import tools.jackson.databind.ObjectMapper;
         "activiti.cloud.messaging.function-router.retry-interval=100ms",
         "activiti.cloud.messaging.function-router.group=${spring.application.name}",
         "activiti.cloud.messaging.function-router.consumer.concurrency=2",
+        "activiti.cloud.messaging.function-router.consumer.back-off-initial-interval=100",
         "activiti.cloud.messaging.function-router.routes.commandConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.queryConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.auditConsumer.enabled=true",
@@ -657,7 +658,7 @@ public class FunctionRouterBindingConfigurationIT {
 
     @Test
     void messageTimeoutException() {
-        withRequestTimeout(Duration.ofSeconds(2), () -> {
+        withRequestTimeout(Duration.ofMillis(500), () -> {
             // given
             Message<String> message = MessageBuilder.withPayload("Test")
                 .setHeader(FUNCTION_DESTINATION, "integration-requests")
