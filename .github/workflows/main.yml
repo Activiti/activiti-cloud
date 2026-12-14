@@ -123,13 +123,7 @@ jobs:
           fi
 
   maven-build-common:
-    name: maven-build-common (-T ${{ matrix.threads }}, sample ${{ matrix.sample }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        threads: ['1C', '1']
-        sample: [1, 2, 3]
     needs:
       - pre-checks
       - create-tag
@@ -140,7 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.create-tag.outputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
       # -pl <aggregator> does NOT include its submodules in a filtered reactor.
@@ -183,17 +177,17 @@ jobs:
           maven-version: ${{ env.MAVEN_VERSION }}
           reuse-testcontainers: 'true'
           maven-command: >-
-            install -T ${{ matrix.threads }} -DunitTests.parallel=true
+            install -T 1C -DunitTests.parallel=true
             -pl ${{ steps.common-modules.outputs.modules }} -am
-          jacoco-report-name: ${{ matrix.threads == '1C' && matrix.sample == 1 && 'jacoco-common' || '' }}
-          target-folder-upload-name: ${{ matrix.threads == '1C' && matrix.sample == 1 && 'target-common' || '' }}
+          jacoco-report-name: jacoco-common
+          target-folder-upload-name: target-common
           m2-cache-exclusion-pattern: org/activiti
           uploaded-artifacts-retention-days: '1'
           docker-username: ${{ secrets.DOCKERHUB_USERNAME }}
           docker-password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
       - name: Upload common module test reports
-        if: ${{ always() && matrix.threads == '1C' && matrix.sample == 1 }}
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: surefire-reports-common
@@ -207,7 +201,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gatling-reports-common-t${{ matrix.threads }}-sample-${{ matrix.sample }}-attempt-${{ github.run_attempt }}
+          name: gatling-reports-common-${{ github.run_attempt }}
           path: activiti-cloud-notifications-graphql-service/gatling/target/gatling
           if-no-files-found: ignore
           retention-days: 7
