@@ -19,7 +19,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
-import java.util.HashMap;
 import org.activiti.api.process.model.BPMNSignal;
 import org.activiti.cloud.api.process.model.events.CloudBPMNSignalReceivedEvent;
 import org.activiti.cloud.services.audit.jpa.converters.json.SignalJpaJsonConverter;
@@ -51,20 +50,13 @@ public class SignalReceivedAuditEventEntity extends AuditEventEntity implements 
 
     @Override
     public boolean isVariablePayloadEmpty() {
-        if (signal == null || signal.getSignalPayload() == null) {
-            return true;
-        }
-        var variables = signal.getSignalPayload().getVariables();
-        return variables == null || variables.isEmpty();
+        return signal == null || !signal.hasVariables();
     }
 
     @Override
     public void clearVariablePayloads() {
-        if (signal != null && signal.getSignalPayload() != null) {
-            var payload = signal.getSignalPayload();
-            if (payload.getVariables() != null) {
-                payload.setVariables(new HashMap<>());
-            }
+        if (signal != null) {
+            signal.clearVariables();
         }
     }
 

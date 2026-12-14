@@ -67,6 +67,30 @@ public class CloudIntegrationContextImpl extends CloudRuntimeEntityImpl implemen
     }
 
     @Override
+    public boolean hasInboundVariables() {
+        return inBoundVariables != null && !inBoundVariables.isEmpty();
+    }
+
+    @Override
+    public boolean hasOutboundVariables() {
+        return outBoundVariables != null && !outBoundVariables.isEmpty();
+    }
+
+    @Override
+    public void clearInBoundVariables() {
+        if (inBoundVariables != null) {
+            inBoundVariables.clear();
+        }
+    }
+
+    @Override
+    public void clearOutBoundVariables() {
+        if (outBoundVariables != null) {
+            outBoundVariables.clear();
+        }
+    }
+
+    @Override
     public Map<String, Object> getInBoundVariables() {
         return inBoundVariables;
     }
