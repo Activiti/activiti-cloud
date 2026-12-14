@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.withSettings;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -30,7 +31,12 @@ import java.util.List;
 import org.activiti.api.runtime.model.impl.VariableInstanceImpl;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.IntegrationPayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.MessagePayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadBatchWriter;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.SignalPayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.VariablePayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.VariableCreatedEventEntity;
@@ -40,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.Ordered;
 
 class RuntimeVariableCleanupConfigurationTest {
 
@@ -56,6 +63,7 @@ class RuntimeVariableCleanupConfigurationTest {
                 .hasNotFailed()
                 .doesNotHaveBean(RuntimeVariableCleanup.class)
                 .doesNotHaveBean(PayloadBatchWriter.class)
+                .doesNotHaveBean(PayloadUpdateStrategy.class)
         );
     }
 
@@ -76,7 +84,8 @@ class RuntimeVariableCleanupConfigurationTest {
                 } else {
                     assertThat(context)
                         .doesNotHaveBean(RuntimeVariableCleanup.class)
-                        .doesNotHaveBean(PayloadBatchWriter.class);
+                        .doesNotHaveBean(PayloadBatchWriter.class)
+                        .doesNotHaveBean(PayloadUpdateStrategy.class);
                 }
             });
     }
@@ -105,20 +114,10 @@ class RuntimeVariableCleanupConfigurationTest {
                     .hasSingleBean(PayloadBatchWriter.class)
                     .hasSingleBean(RuntimeVariableCleanup.class);
                 assertThat(context.getBean(PayloadBatchWriter.class)).isSameAs(replacement);
-                var entityManager = context.getBean(EntityManager.class);
-                TypedQuery<AuditEventEntity> query = mock(TypedQuery.class);
-                given(entityManager.createQuery(anyString(), eq(AuditEventEntity.class))).willReturn(query);
-                given(query.setParameter(anyString(), any())).willReturn(query);
-                given(query.setMaxResults(100)).willReturn(query);
-                var event = new VariableCreatedEventEntity();
-                event.setId(1L);
-                event.setVariableInstance(new VariableInstanceImpl<>("payload", "string", "secret", "process", null));
-                given(query.getResultList()).willReturn(List.of(event));
-                var terminal = new ProcessCompletedEventEntity();
-                terminal.setProcessInstanceId("process");
-                terminal.setAppName("app");
-
-                context.getBean(RuntimeVariableCleanup.class).cleanup(List.of(terminal));
+                var event = cleanVariablePayload(
+                    context.getBean(EntityManager.class),
+                    context.getBean(RuntimeVariableCleanup.class)
+                );
 
                 then(replacement)
                     .should()
@@ -127,6 +126,72 @@ class RuntimeVariableCleanupConfigurationTest {
                         eq(List.of(event)),
                         anyList()
                     );
+                assertThat(event.isVariablePayloadEmpty()).isTrue();
+            });
+    }
+
+    @Test
+    void should_registerBuiltInPayloadStrategies_whenPolicyIsTransient() {
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=transient")
+            .run(context -> {
+                assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(VariablePayloadUpdateStrategy.class)
+                    .hasSingleBean(IntegrationPayloadUpdateStrategy.class)
+                    .hasSingleBean(MessagePayloadUpdateStrategy.class)
+                    .hasSingleBean(SignalPayloadUpdateStrategy.class);
+                assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
+            });
+    }
+
+    @Test
+    void should_useAdditionalPayloadStrategy_withHigherPriority() {
+        var additional = mock(PayloadUpdateStrategy.class, withSettings().extraInterfaces(Ordered.class));
+        given(((Ordered) additional).getOrder()).willReturn(Ordered.HIGHEST_PRECEDENCE);
+        given(additional.supports(any())).willReturn(true);
+
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=transient")
+            .withBean("additionalStrategy", PayloadUpdateStrategy.class, () -> additional)
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(5);
+
+                var event = cleanVariablePayload(
+                    context.getBean(EntityManager.class),
+                    context.getBean(RuntimeVariableCleanup.class)
+                );
+
+                then(additional).should().update(List.of(event));
+                assertThat(event.isVariablePayloadEmpty()).isTrue();
+            });
+    }
+
+    @Test
+    void should_replaceOnlyMatchingPayloadStrategy() {
+        var replacement = mock(VariablePayloadUpdateStrategy.class);
+        given(replacement.supports(any())).willReturn(true);
+
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=transient")
+            .withBean("replacementStrategy", VariablePayloadUpdateStrategy.class, () -> replacement)
+            .run(context -> {
+                assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(VariablePayloadUpdateStrategy.class)
+                    .hasSingleBean(IntegrationPayloadUpdateStrategy.class)
+                    .hasSingleBean(MessagePayloadUpdateStrategy.class)
+                    .hasSingleBean(SignalPayloadUpdateStrategy.class);
+                assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
+                assertThat(context.getBean(VariablePayloadUpdateStrategy.class)).isSameAs(replacement);
+
+                var event = cleanVariablePayload(
+                    context.getBean(EntityManager.class),
+                    context.getBean(RuntimeVariableCleanup.class)
+                );
+
+                then(replacement).should().update(List.of(event));
                 assertThat(event.isVariablePayloadEmpty()).isTrue();
             });
     }
@@ -171,5 +236,26 @@ class RuntimeVariableCleanupConfigurationTest {
                     .hasRootCauseInstanceOf(IllegalArgumentException.class)
                     .hasStackTraceContaining("pageSize must be greater than zero");
             });
+    }
+
+    private VariableCreatedEventEntity cleanVariablePayload(
+        EntityManager entityManager,
+        RuntimeVariableCleanup cleanup
+    ) {
+        TypedQuery<AuditEventEntity> query = mock(TypedQuery.class);
+        given(entityManager.createQuery(anyString(), eq(AuditEventEntity.class))).willReturn(query);
+        given(query.setParameter(anyString(), any())).willReturn(query);
+        given(query.setMaxResults(100)).willReturn(query);
+        var event = new VariableCreatedEventEntity();
+        event.setId(1L);
+        event.setVariableInstance(new VariableInstanceImpl<>("payload", "string", "secret", "process", null));
+        given(query.getResultList()).willReturn(List.of(event));
+        var terminal = new ProcessCompletedEventEntity();
+        terminal.setProcessInstanceId("process");
+        terminal.setAppName("app");
+
+        cleanup.cleanup(List.of(terminal));
+
+        return event;
     }
 }

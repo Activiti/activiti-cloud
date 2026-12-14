@@ -150,7 +150,16 @@ class TransientPayloadCleanupPersistenceTest {
         entityManager.getTransaction().begin();
         var configuration = new AuditJPAStreamsAutoConfiguration();
         payloadBatchWriter = configuration.auditPayloadBatchWriter(entityManager);
-        cleanup = configuration.auditPayloadCleanup(entityManager, payloadBatchWriter, 100);
+        cleanup = configuration.auditPayloadCleanup(
+            entityManager,
+            100,
+            List.of(
+                configuration.auditVariablePayloadUpdateStrategy(payloadBatchWriter),
+                configuration.auditIntegrationPayloadUpdateStrategy(payloadBatchWriter),
+                configuration.auditMessagePayloadUpdateStrategy(payloadBatchWriter),
+                configuration.auditSignalPayloadUpdateStrategy(payloadBatchWriter)
+            )
+        );
     }
 
     @AfterEach
