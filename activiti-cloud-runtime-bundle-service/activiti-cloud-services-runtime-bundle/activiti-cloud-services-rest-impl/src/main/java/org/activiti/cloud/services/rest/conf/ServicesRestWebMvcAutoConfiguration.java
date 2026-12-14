@@ -24,6 +24,7 @@ import org.activiti.cloud.services.rest.assemblers.ProcessDefinitionMetaRepresen
 import org.activiti.cloud.services.rest.assemblers.ProcessDefinitionRepresentationModelAssembler;
 import org.activiti.cloud.services.rest.assemblers.ProcessInstanceRepresentationModelAssembler;
 import org.activiti.cloud.services.rest.assemblers.ProcessInstanceVariableRepresentationModelAssembler;
+import org.activiti.cloud.services.rest.assemblers.TaskAssignmentResultRepresentationModelAssembler;
 import org.activiti.cloud.services.rest.assemblers.TaskRepresentationModelAssembler;
 import org.activiti.cloud.services.rest.assemblers.TaskVariableInstanceRepresentationModelAssembler;
 import org.activiti.cloud.services.rest.assemblers.ToCandidateGroupConverter;
@@ -39,11 +40,19 @@ import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.PropertySource;
+import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @AutoConfiguration
 @AutoConfigureAfter(WebMvcAutoConfiguration.class)
+@PropertySource("classpath:config/runtime-bundle-rest-config.properties")
 public class ServicesRestWebMvcAutoConfiguration implements WebMvcConfigurer {
+
+    @Override
+    public void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+        builder.addCustomConverter(new EmptyFormAssignmentReasonPayloadConverter());
+    }
 
     @Bean
     public CollectionModelAssembler resourcesAssembler() {
@@ -92,6 +101,15 @@ public class ServicesRestWebMvcAutoConfiguration implements WebMvcConfigurer {
         RuntimeBundleInfoAppender runtimeBundleInfoAppender
     ) {
         return new TaskRepresentationModelAssembler(new ToCloudTaskConverter(runtimeBundleInfoAppender));
+    }
+
+    @Bean
+    public TaskAssignmentResultRepresentationModelAssembler taskAssignmentResultRepresentationModelAssembler(
+        RuntimeBundleInfoAppender runtimeBundleInfoAppender
+    ) {
+        return new TaskAssignmentResultRepresentationModelAssembler(
+            new ToCloudTaskConverter(runtimeBundleInfoAppender)
+        );
     }
 
     @Bean
