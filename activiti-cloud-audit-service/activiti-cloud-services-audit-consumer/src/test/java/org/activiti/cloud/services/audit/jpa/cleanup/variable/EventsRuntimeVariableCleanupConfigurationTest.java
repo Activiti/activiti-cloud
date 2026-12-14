@@ -32,7 +32,7 @@ import java.util.Map;
 import org.activiti.api.runtime.model.impl.VariableInstanceImpl;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.EventsTransientRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.IntegrationPayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.MessagePayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadBatchWriter;
@@ -53,7 +53,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
-class RuntimeVariableCleanupConfigurationTest {
+class EventsRuntimeVariableCleanupConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
         .withUserConfiguration(AuditJPAStreamsAutoConfiguration.class)
@@ -63,11 +63,11 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_defaultToKeep_whenPolicyIsAbsent() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
                 then(replacement).should().supports(VariableRetentionPolicy.KEEP);
             });
     }
@@ -77,9 +77,9 @@ class RuntimeVariableCleanupConfigurationTest {
         runner
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=TRANSIENT")
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-                var cleanup = context.getBean(RuntimeVariableCleanup.class);
-                assertThat(cleanup).isInstanceOf(TransientRuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
+                var cleanup = context.getBean(EventsRuntimeVariableCleanup.class);
+                assertThat(cleanup).isInstanceOf(EventsTransientRuntimeVariableCleanup.class);
                 assertThat(cleanup.supports(VariableRetentionPolicy.TRANSIENT)).isTrue();
                 assertThat(context).hasSingleBean(PayloadBatchWriter.class);
                 assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
@@ -89,9 +89,9 @@ class RuntimeVariableCleanupConfigurationTest {
     @Test
     void should_createCleanup_whenPolicyIsKeep() {
         runner.withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=KEEP").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-            var cleanup = context.getBean(RuntimeVariableCleanup.class);
-            assertThat(cleanup).isInstanceOf(TransientRuntimeVariableCleanup.class);
+            assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
+            var cleanup = context.getBean(EventsRuntimeVariableCleanup.class);
+            assertThat(cleanup).isInstanceOf(EventsTransientRuntimeVariableCleanup.class);
             assertThat(cleanup.supports(VariableRetentionPolicy.KEEP)).isFalse();
             assertThat(context).hasSingleBean(PayloadBatchWriter.class);
             assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
@@ -101,12 +101,12 @@ class RuntimeVariableCleanupConfigurationTest {
     @ParameterizedTest
     @EnumSource(VariableRetentionPolicy.class)
     void should_passConfiguredPolicyToStrategy(VariableRetentionPolicy policy) {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy.name())
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
                 then(replacement).should().supports(policy);
             });
     }
@@ -126,9 +126,9 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_readRetentionPolicyFromEnvironment() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .withInitializer(context -> {
                 var environment = context.getEnvironment();
                 environment
@@ -149,13 +149,13 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_allowReplacementStrategy() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=TRANSIENT")
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-                assertThat(context.getBean(RuntimeVariableCleanup.class)).isSameAs(replacement);
+                assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
+                assertThat(context.getBean(EventsRuntimeVariableCleanup.class)).isSameAs(replacement);
             });
     }
 
@@ -169,11 +169,11 @@ class RuntimeVariableCleanupConfigurationTest {
                 assertThat(context)
                     .hasNotFailed()
                     .hasSingleBean(PayloadBatchWriter.class)
-                    .hasSingleBean(RuntimeVariableCleanup.class);
+                    .hasSingleBean(EventsRuntimeVariableCleanup.class);
                 assertThat(context.getBean(PayloadBatchWriter.class)).isSameAs(replacement);
                 var event = cleanVariablePayload(
                     context.getBean(EntityManager.class),
-                    context.getBean(RuntimeVariableCleanup.class)
+                    context.getBean(EventsRuntimeVariableCleanup.class)
                 );
 
                 then(replacement)
@@ -217,7 +217,7 @@ class RuntimeVariableCleanupConfigurationTest {
 
                 var event = cleanVariablePayload(
                     context.getBean(EntityManager.class),
-                    context.getBean(RuntimeVariableCleanup.class)
+                    context.getBean(EventsRuntimeVariableCleanup.class)
                 );
 
                 then(additional).should().update(List.of(event));
@@ -245,7 +245,7 @@ class RuntimeVariableCleanupConfigurationTest {
 
                 var event = cleanVariablePayload(
                     context.getBean(EntityManager.class),
-                    context.getBean(RuntimeVariableCleanup.class)
+                    context.getBean(EventsRuntimeVariableCleanup.class)
                 );
 
                 then(replacement).should().update(List.of(event));
@@ -273,7 +273,7 @@ class RuntimeVariableCleanupConfigurationTest {
                 terminal.setProcessInstanceId("process");
                 terminal.setAppName("app");
 
-                context.getBean(RuntimeVariableCleanup.class).cleanup(List.of(terminal));
+                context.getBean(EventsRuntimeVariableCleanup.class).cleanup(List.of(terminal));
 
                 then(query).should().setMaxResults(batchSize);
             });
@@ -297,7 +297,7 @@ class RuntimeVariableCleanupConfigurationTest {
 
     private VariableCreatedEventEntity cleanVariablePayload(
         EntityManager entityManager,
-        RuntimeVariableCleanup cleanup
+        EventsRuntimeVariableCleanup cleanup
     ) {
         TypedQuery<AuditEventEntity> query = mock(TypedQuery.class);
         given(entityManager.createQuery(anyString(), eq(AuditEventEntity.class))).willReturn(query);

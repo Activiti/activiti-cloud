@@ -26,7 +26,7 @@ import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,7 +36,7 @@ public class QueryConsumerChannelHandler {
     private final QueryEventHandlerContext eventHandlerContext;
     private final QueryEventHandlerContextOptimizer optimizer;
     private final EntityManager entityManager;
-    private final RuntimeVariableCleanup payloadCleanup;
+    private final QueryRuntimeVariableCleanup payloadCleanup;
     private final boolean cleanupEnabled;
     private int chunkSize = 100;
 
@@ -44,7 +44,7 @@ public class QueryConsumerChannelHandler {
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer optimizer,
         EntityManager entityManager,
-        RuntimeVariableCleanup payloadCleanup,
+        QueryRuntimeVariableCleanup payloadCleanup,
         VariableRetentionPolicy policy
     ) {
         this.optimizer = optimizer;

@@ -31,18 +31,18 @@ import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEve
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-class RuntimeVariableCleanupBatchTest {
+class EventsRuntimeVariableCleanupBatchTest {
 
     private final EventsRepository repository = mock(EventsRepository.class);
     private final APIEventToEntityConverters converters = mock(APIEventToEntityConverters.class);
     private final EventToEntityConverter converter = mock(EventToEntityConverter.class);
-    private final RuntimeVariableCleanup strategy = mock(RuntimeVariableCleanup.class);
+    private final EventsRuntimeVariableCleanup strategy = mock(EventsRuntimeVariableCleanup.class);
 
     @BeforeEach
     void configurePolicySupport() {

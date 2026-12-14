@@ -31,7 +31,7 @@ import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,7 +83,7 @@ class QueryConsumerAutoConfigurationTest {
 
     @Test
     void should_cleanPayloads_whenPolicyIsSupported() {
-        var payloadCleanup = mock(RuntimeVariableCleanup.class);
+        var payloadCleanup = mock(QueryRuntimeVariableCleanup.class);
         given(payloadCleanup.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
 
         var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.TRANSIENT);
@@ -94,7 +94,7 @@ class QueryConsumerAutoConfigurationTest {
 
     @Test
     void should_sendMessage_whenPolicyIsNotSupported() {
-        var payloadCleanup = mock(RuntimeVariableCleanup.class);
+        var payloadCleanup = mock(QueryRuntimeVariableCleanup.class);
 
         var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.KEEP);
 
@@ -104,7 +104,7 @@ class QueryConsumerAutoConfigurationTest {
 
     private record HandledMessage(Message<List<CloudRuntimeEvent<?, ?>>> message, MessageChannel channel) {}
 
-    private HandledMessage handleMessage(RuntimeVariableCleanup payloadCleanup, VariableRetentionPolicy policy) {
+    private HandledMessage handleMessage(QueryRuntimeVariableCleanup payloadCleanup, VariableRetentionPolicy policy) {
         var optimizer = mock(QueryEventHandlerContextOptimizer.class);
         var flow = mock(IntegrationFlow.class);
         var channel = mock(MessageChannel.class);

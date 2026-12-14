@@ -56,7 +56,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class TransientRuntimeVariableCleanupTest {
+class EventsTransientRuntimeVariableCleanupTest {
 
     @Mock
     private EntityManager entityManager;
@@ -70,12 +70,16 @@ class TransientRuntimeVariableCleanupTest {
     @Mock
     private PayloadUpdateStrategy matchingStrategy;
 
-    private TransientRuntimeVariableCleanup cleanup;
+    private EventsTransientRuntimeVariableCleanup cleanup;
     private ProcessCompletedEventEntity terminal;
 
     @BeforeEach
     void setUp() {
-        cleanup = new TransientRuntimeVariableCleanup(entityManager, List.of(unrelatedStrategy, matchingStrategy), 100);
+        cleanup = new EventsTransientRuntimeVariableCleanup(
+            entityManager,
+            List.of(unrelatedStrategy, matchingStrategy),
+            100
+        );
         terminal = new ProcessCompletedEventEntity();
         terminal.setProcessInstanceId("process");
         terminal.setAppName("app");
@@ -181,7 +185,7 @@ class TransientRuntimeVariableCleanupTest {
     }
 
     private void verifyPagination(int eventCount, int batchSize) {
-        cleanup = new TransientRuntimeVariableCleanup(
+        cleanup = new EventsTransientRuntimeVariableCleanup(
             entityManager,
             List.of(unrelatedStrategy, matchingStrategy),
             batchSize

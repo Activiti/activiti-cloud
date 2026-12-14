@@ -69,8 +69,8 @@ import org.activiti.cloud.services.query.events.handlers.TaskVariableUpdater;
 import org.activiti.cloud.services.query.events.handlers.VariableCreatedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.VariableDeletedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.VariableUpdatedEventHandler;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.QueryTransientRuntimeVariableCleanup;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -85,7 +85,7 @@ public class EventHandlersAutoConfiguration {
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer fetchingOptimizer,
         EntityManager entityManager,
-        RuntimeVariableCleanup payloadCleanup,
+        QueryRuntimeVariableCleanup payloadCleanup,
         @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
     ) {
         return new QueryConsumerChannelHandler(
@@ -116,9 +116,9 @@ public class EventHandlersAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(RuntimeVariableCleanup.class)
-    public RuntimeVariableCleanup queryPayloadCleanup(EntityManager entityManager) {
-        return new TransientRuntimeVariableCleanup(entityManager);
+    @ConditionalOnMissingBean(QueryRuntimeVariableCleanup.class)
+    public QueryRuntimeVariableCleanup queryPayloadCleanup(EntityManager entityManager) {
+        return new QueryTransientRuntimeVariableCleanup(entityManager);
     }
 
     @Bean

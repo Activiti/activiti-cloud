@@ -32,7 +32,7 @@ import org.activiti.cloud.api.process.model.impl.events.CloudIncidentCreatedEven
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.converters.EventContextInfoAppender;
 import org.activiti.cloud.services.audit.jpa.converters.IncidentCreatedEventConverter;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
@@ -51,7 +51,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class AuditConsumerChannelHandlerImplTest {
 
     @Mock
-    private RuntimeVariableCleanup payloadCleanup;
+    private EventsRuntimeVariableCleanup payloadCleanup;
 
     private AuditConsumerChannelHandlerImpl handler;
 
