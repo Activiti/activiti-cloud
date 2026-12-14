@@ -37,6 +37,7 @@ public class PayloadBatchWriter {
         if (events.isEmpty()) {
             return;
         }
+        // AuditEventEntity is @Immutable so we have to skip JPA and use PreparedStatement
         entityManager.unwrap(Session.class).doWork(connection -> {
             try (var statement = connection.prepareStatement(sql)) {
                 for (AuditEventEntity event : events) {

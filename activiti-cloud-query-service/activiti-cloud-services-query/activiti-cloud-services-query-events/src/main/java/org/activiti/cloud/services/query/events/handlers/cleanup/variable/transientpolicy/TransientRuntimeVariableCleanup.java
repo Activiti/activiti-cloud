@@ -31,7 +31,7 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TransientRuntimeVariableCleanup.class);
     private static final String PROCESS_INSTANCE_ID = "processInstanceId";
-    public static final String DELETE_VARIABLE_LINK = """
+    private static final String DELETE_VARIABLE_LINK = """
     delete from task_process_variable
     where process_variable_id in (select id from process_variable where process_instance_id = :processInstanceId)
     """;
@@ -83,9 +83,9 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
         );
         entityManager.flush();
 
-        int deletedVariableLinks = getDeletedVariableLinks(processInstanceId);
-        int deletedTaskVariables = getDeletedTaskVariables(processInstanceId);
-        int deletedProcessVariables = getDeletedProcessVariables(processInstanceId);
+        int deletedVariableLinks = deleteVariableLinks(processInstanceId);
+        int deletedTaskVariables = deleteTaskVariables(processInstanceId);
+        int deletedProcessVariables = deleteProcessVariables(processInstanceId);
 
         int clearedIntegrationContexts = clearIntegrationVariablePayloads(processInstanceId);
         OffsetDateTime cleanupTime = OffsetDateTime.now(ZoneOffset.UTC);
@@ -119,21 +119,21 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
         );
     }
 
-    private int getDeletedVariableLinks(String processInstanceId) {
+    private int deleteVariableLinks(String processInstanceId) {
         return entityManager
             .createNativeQuery(DELETE_VARIABLE_LINK)
             .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
             .executeUpdate();
     }
 
-    private int getDeletedTaskVariables(String processInstanceId) {
+    private int deleteTaskVariables(String processInstanceId) {
         return entityManager
             .createQuery(DELETE_TASK_VARIABLE)
             .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
             .executeUpdate();
     }
 
-    private int getDeletedProcessVariables(String processInstanceId) {
+    private int deleteProcessVariables(String processInstanceId) {
         return entityManager
             .createQuery(DELETE_PROCESS_VARIABLE)
             .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
