@@ -29,6 +29,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 import net.javacrumbs.shedlock.core.LockConfiguration;
@@ -118,6 +120,7 @@ class OrphanedIntegrationRecoveryIT {
 
     // Static so ctx1 and ctx2 — separate Spring contexts in the same JVM — share the same flag.
     static final AtomicBoolean integrationRequestReceived = new AtomicBoolean(false);
+    static volatile CountDownLatch releaseConnector = new CountDownLatch(1);
 
     @Container
     static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:15-alpine").waitingFor(
@@ -139,6 +142,7 @@ class OrphanedIntegrationRecoveryIT {
     @AfterEach
     void cleanUp() {
         integrationRequestReceived.set(false);
+        releaseConnector.countDown();
         SecurityContextHolder.clearContext();
         if (ctx1 != null && ctx1.isActive()) {
             ctx1.close();
@@ -146,6 +150,7 @@ class OrphanedIntegrationRecoveryIT {
         if (ctx2 != null && ctx2.isActive()) {
             ctx2.close();
         }
+        releaseConnector = new CountDownLatch(1);
     }
 
     @ParameterizedTest(name = "functionRouterEnabled={0}")
@@ -202,7 +207,11 @@ class OrphanedIntegrationRecoveryIT {
         // Simulate a hard JVM kill: drop the AMQP connection before Spring's shutdown hooks run so
         // the broker requeues unACKed messages immediately, matching what happens on a real crash.
         ctx1.getBean(CachingConnectionFactory.class).resetConnection();
+        if (!functionRouterEnabled) {
+            releaseConnector.countDown();
+        }
         ctx1.close();
+        releaseConnector = new CountDownLatch(1);
         // Reset so we can detect whether ctx2's connector receives the requeued message.
         integrationRequestReceived.set(false);
 
@@ -491,7 +500,6 @@ class OrphanedIntegrationRecoveryIT {
             );
         }
 
-        @SuppressWarnings("java:S2925")
         @Bean
         @ConnectorBinding(
             input = LongRunningConnectorChannels.CHANNEL_NAME,
@@ -505,17 +513,14 @@ class OrphanedIntegrationRecoveryIT {
                     event.getIntegrationContext().getProcessInstanceId()
                 );
                 integrationRequestReceived.set(true);
-                for (int i = 1; i <= 30; i++) {
-                    try {
-                        Thread.sleep(1000);
-                    } catch (InterruptedException _) {
-                        Thread.currentThread().interrupt();
-                        LOGGER.info("LongRunningConnector interrupted at iteration {}", i);
-                        return;
+                try {
+                    if (!releaseConnector.await(30, TimeUnit.SECONDS)) {
+                        LOGGER.info("LongRunningConnector completed 30s wait without sending a result");
                     }
-                    LOGGER.info("LongRunningConnector iteration {}/30", i);
+                } catch (InterruptedException _) {
+                    Thread.currentThread().interrupt();
+                    LOGGER.info("LongRunningConnector interrupted");
                 }
-                LOGGER.info("LongRunningConnector completed 30s loop without sending a result");
             };
         }
     }
