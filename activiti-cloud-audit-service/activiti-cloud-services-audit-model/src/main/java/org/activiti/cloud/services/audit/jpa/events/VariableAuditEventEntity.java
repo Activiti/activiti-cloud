@@ -87,18 +87,22 @@ public abstract class VariableAuditEventEntity extends AuditEventEntity implemen
 
     @Override
     public boolean isVariablePayloadEmpty() {
-        return variableInstance == null || variableInstance.getValue() == null;
+        return variableInstance == null || !variableInstance.hasValue();
     }
 
     @Override
     public void clearVariablePayloads() {
-        variableInstance = new VariableInstanceImpl<>(
-            variableName,
-            variableType,
-            null,
-            super.getProcessInstanceId(),
-            taskId
-        );
+        if (variableInstance != null) {
+            variableInstance.clearValue();
+        } else {
+            variableInstance = new VariableInstanceImpl<>(
+                variableName,
+                variableType,
+                null,
+                super.getProcessInstanceId(),
+                taskId
+            );
+        }
     }
 
     @Override

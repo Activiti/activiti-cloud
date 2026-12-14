@@ -63,6 +63,22 @@ class VariablePayloadEventTest {
         assertThat((Object) event.getVariableInstance().getValue()).isNull();
     }
 
+    @Test
+    void should_clearExistingVariableWithoutReplacingItsIdentity() {
+        var instance = instance("secret");
+        var event = new VariableCreatedEventEntity();
+        event.setVariableInstance(instance);
+
+        event.clearVariablePayloads();
+        event.clearVariablePayloads();
+
+        assertThat(event.getVariableInstance()).isSameAs(instance);
+        assertThat(instance.hasValue()).isFalse();
+        assertThat(event.isVariablePayloadEmpty()).isTrue();
+        assertThat(instance.getName()).isEqualTo("payload");
+        assertThat(instance.getTaskId()).isEqualTo("task");
+    }
+
     @ParameterizedTest
     @MethodSource("integrationPayloads")
     void should_detectAndClearIntegrationPayloads(IntegrationContextImpl context, boolean expectedEmpty) {

@@ -140,6 +140,16 @@ public abstract class AbstractVariableEntity extends ActivitiEntityMetadata impl
         this.executionId = executionId;
     }
 
+    @Override
+    public boolean hasValue() {
+        return getValue() != null;
+    }
+
+    @Override
+    public void clearValue() {
+        setValue(null);
+    }
+
     public abstract <T> void setValue(T value);
 
     public Boolean getMarkedAsDeleted() {

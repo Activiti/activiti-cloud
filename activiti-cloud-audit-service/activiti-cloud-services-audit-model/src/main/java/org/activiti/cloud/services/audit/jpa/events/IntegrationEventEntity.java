@@ -42,23 +42,17 @@ public abstract class IntegrationEventEntity extends AuditEventEntity implements
 
     @Override
     public boolean isVariablePayloadEmpty() {
-        if (integrationContext == null) {
-            return true;
-        }
-        var inbound = integrationContext.getInBoundVariables();
-        var outbound = integrationContext.getOutBoundVariables();
-        return (inbound == null || inbound.isEmpty()) && (outbound == null || outbound.isEmpty());
+        return (
+            integrationContext == null ||
+            !(integrationContext.hasInboundVariables() || integrationContext.hasOutboundVariables())
+        );
     }
 
     @Override
     public void clearVariablePayloads() {
         if (integrationContext != null) {
-            if (integrationContext.getInBoundVariables() != null) {
-                integrationContext.getInBoundVariables().clear();
-            }
-            if (integrationContext.getOutBoundVariables() != null) {
-                integrationContext.getOutBoundVariables().clear();
-            }
+            integrationContext.clearInBoundVariables();
+            integrationContext.clearOutBoundVariables();
         }
     }
 

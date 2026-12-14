@@ -18,7 +18,6 @@ package org.activiti.cloud.services.audit.jpa.events;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.MappedSuperclass;
-import java.util.HashMap;
 import org.activiti.api.process.model.BPMNMessage;
 import org.activiti.cloud.api.process.model.events.CloudBPMNMessageEvent;
 import org.activiti.cloud.services.audit.jpa.converters.json.MessageJpaJsonConverter;
@@ -52,20 +51,13 @@ public abstract class MessageAuditEventEntity extends AuditEventEntity implement
 
     @Override
     public boolean isVariablePayloadEmpty() {
-        if (message == null || message.getMessagePayload() == null) {
-            return true;
-        }
-        var variables = message.getMessagePayload().getVariables();
-        return variables == null || variables.isEmpty();
+        return message == null || !message.hasVariables();
     }
 
     @Override
     public void clearVariablePayloads() {
-        if (message != null && message.getMessagePayload() != null) {
-            var payload = message.getMessagePayload();
-            if (payload.getVariables() != null) {
-                payload.setVariables(new HashMap<>());
-            }
+        if (message != null) {
+            message.clearVariables();
         }
     }
 
