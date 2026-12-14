@@ -197,6 +197,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload Gatling reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gatling-reports-common-${{ github.run_attempt }}
+          path: activiti-cloud-notifications-graphql-service/gatling/target/gatling
+          if-no-files-found: ignore
+          retention-days: 7
+
   scan-image-dirs:
     runs-on: ubuntu-latest
     needs:
