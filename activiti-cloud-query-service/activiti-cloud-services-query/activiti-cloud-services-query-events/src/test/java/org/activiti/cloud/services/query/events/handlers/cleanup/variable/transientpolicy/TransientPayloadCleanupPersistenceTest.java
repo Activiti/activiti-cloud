@@ -59,6 +59,7 @@ class TransientPayloadCleanupPersistenceTest {
 
     @BeforeAll
     void createDatabase() {
+        // Initializes the static mapper used by Hibernate-created converters through their no-argument constructor.
         new VariableValueJsonConverter(JsonMapper.builder().build());
         factory = new LocalContainerEntityManagerFactoryBean();
         factory.setDataSource(
