@@ -55,6 +55,8 @@ import org.springframework.messaging.support.ErrorMessage;
 public class AuditJPAStreamsAutoConfiguration {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuditJPAStreamsAutoConfiguration.class);
+    private static final String VARIABLES_RETENTION_POLICY =
+        "activiti.cloud.processing-data.variables.retention-policy";
     public static final String PARTITIONED_AUDIT_CONSUMER_INTEGRATION_FLOW_INPUT =
         "partitionedAuditConsumerIntegrationFlowInput";
     public static final String PARTITIONED_AUDIT_CONSUMER_ERROR_CHANNEL = "partitionedAuditConsumerErrorChannel";
@@ -71,33 +73,21 @@ public class AuditJPAStreamsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public PayloadBatchWriter auditPayloadBatchWriter(EntityManager entityManager) {
         return new PayloadBatchWriter(entityManager);
     }
 
     @Bean
     @ConditionalOnMissingBean(VariablePayloadUpdateStrategy.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public VariablePayloadUpdateStrategy auditVariablePayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
         return new VariablePayloadUpdateStrategy(payloadBatchWriter);
     }
 
     @Bean
     @ConditionalOnMissingBean(IntegrationPayloadUpdateStrategy.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public IntegrationPayloadUpdateStrategy auditIntegrationPayloadUpdateStrategy(
         PayloadBatchWriter payloadBatchWriter
     ) {
@@ -106,33 +96,21 @@ public class AuditJPAStreamsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(MessagePayloadUpdateStrategy.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public MessagePayloadUpdateStrategy auditMessagePayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
         return new MessagePayloadUpdateStrategy(payloadBatchWriter);
     }
 
     @Bean
     @ConditionalOnMissingBean(SignalPayloadUpdateStrategy.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public SignalPayloadUpdateStrategy auditSignalPayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
         return new SignalPayloadUpdateStrategy(payloadBatchWriter);
     }
 
     @Bean
     @ConditionalOnMissingBean(RuntimeVariableCleanup.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
+    @ConditionalOnProperty(name = VARIABLES_RETENTION_POLICY, havingValue = "transient")
     public RuntimeVariableCleanup auditPayloadCleanup(
         EntityManager entityManager,
         @Value("${activiti.cloud.processing-data.variables.cleanup-batch-size:100}") int pageSize,
