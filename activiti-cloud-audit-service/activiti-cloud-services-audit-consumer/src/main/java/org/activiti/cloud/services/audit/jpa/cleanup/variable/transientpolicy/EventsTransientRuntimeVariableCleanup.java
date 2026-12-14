@@ -22,16 +22,16 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.VariablePayloadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
+public class EventsTransientRuntimeVariableCleanup implements EventsRuntimeVariableCleanup {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TransientRuntimeVariableCleanup.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(EventsTransientRuntimeVariableCleanup.class);
 
     private final EntityManager entityManager;
 
@@ -39,7 +39,7 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
 
     private final int pageSize;
 
-    public TransientRuntimeVariableCleanup(
+    public EventsTransientRuntimeVariableCleanup(
         EntityManager entityManager,
         List<PayloadUpdateStrategy> payloadUpdateStrategies,
         int pageSize

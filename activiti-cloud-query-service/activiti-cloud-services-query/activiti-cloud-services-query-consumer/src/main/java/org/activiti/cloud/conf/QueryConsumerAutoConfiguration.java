@@ -29,7 +29,7 @@ import org.activiti.cloud.services.query.app.QueryConsumerChannels;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -107,7 +107,7 @@ public class QueryConsumerAutoConfiguration {
         EntityManager entityManager,
         IntegrationFlow queryEventsQueueIntegrationFlow,
         @Value("${activiti.cloud.query.consumer.message-handler.chunk-size:100}") Integer chunkSize,
-        RuntimeVariableCleanup payloadCleanup,
+        QueryRuntimeVariableCleanup payloadCleanup,
         @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
     ) {
         return new QueryConsumerMessageHandler(

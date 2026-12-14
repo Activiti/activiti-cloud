@@ -24,13 +24,13 @@ import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.process.model.events.CloudProcessCancelledEvent;
 import org.activiti.cloud.api.process.model.events.CloudProcessCompletedEvent;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
+public class QueryTransientRuntimeVariableCleanup implements QueryRuntimeVariableCleanup {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(TransientRuntimeVariableCleanup.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(QueryTransientRuntimeVariableCleanup.class);
     private static final String PROCESS_INSTANCE_ID = "processInstanceId";
     private static final String DELETE_VARIABLE_LINK = """
     delete from task_process_variable
@@ -60,7 +60,7 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
 
     private final EntityManager entityManager;
 
-    public TransientRuntimeVariableCleanup(EntityManager entityManager) {
+    public QueryTransientRuntimeVariableCleanup(EntityManager entityManager) {
         this.entityManager = entityManager;
     }
 

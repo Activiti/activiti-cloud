@@ -25,7 +25,7 @@ import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannelHandler;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
 import org.slf4j.Logger;
@@ -44,13 +44,13 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     private final EventsRepository eventsRepository;
 
     private final APIEventToEntityConverters eventConverters;
-    private final RuntimeVariableCleanup payloadCleanup;
+    private final EventsRuntimeVariableCleanup payloadCleanup;
     private final boolean cleanupEnabled;
 
     public AuditConsumerChannelHandlerImpl(
         EventsRepository eventsRepository,
         APIEventToEntityConverters eventConverters,
-        RuntimeVariableCleanup payloadCleanup,
+        EventsRuntimeVariableCleanup payloadCleanup,
         VariableRetentionPolicy policy
     ) {
         this.eventsRepository = eventsRepository;

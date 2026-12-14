@@ -24,7 +24,7 @@ import java.util.Map;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.config.EventHandlersAutoConfiguration;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.QueryTransientRuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -33,7 +33,7 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
-class RuntimeVariableCleanupConfigurationTest {
+class QueryRuntimeVariableCleanupConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
         .withUserConfiguration(EventHandlersAutoConfiguration.class)
@@ -42,11 +42,11 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_defaultToKeep_whenPolicyIsAbsent() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(QueryRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
                 then(replacement).should().supports(VariableRetentionPolicy.KEEP);
             });
     }
@@ -56,9 +56,9 @@ class RuntimeVariableCleanupConfigurationTest {
         runner
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=TRANSIENT")
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-                var cleanup = context.getBean(RuntimeVariableCleanup.class);
-                assertThat(cleanup).isInstanceOf(TransientRuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
+                var cleanup = context.getBean(QueryRuntimeVariableCleanup.class);
+                assertThat(cleanup).isInstanceOf(QueryTransientRuntimeVariableCleanup.class);
                 assertThat(cleanup.supports(VariableRetentionPolicy.TRANSIENT)).isTrue();
             });
     }
@@ -66,9 +66,9 @@ class RuntimeVariableCleanupConfigurationTest {
     @Test
     void should_createCleanup_whenPolicyIsKeep() {
         runner.withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=KEEP").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-            var cleanup = context.getBean(RuntimeVariableCleanup.class);
-            assertThat(cleanup).isInstanceOf(TransientRuntimeVariableCleanup.class);
+            assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
+            var cleanup = context.getBean(QueryRuntimeVariableCleanup.class);
+            assertThat(cleanup).isInstanceOf(QueryTransientRuntimeVariableCleanup.class);
             assertThat(cleanup.supports(VariableRetentionPolicy.KEEP)).isFalse();
         });
     }
@@ -76,12 +76,12 @@ class RuntimeVariableCleanupConfigurationTest {
     @ParameterizedTest
     @EnumSource(VariableRetentionPolicy.class)
     void should_passConfiguredPolicyToStrategy(VariableRetentionPolicy policy) {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(QueryRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy.name())
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
+                assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
                 then(replacement).should().supports(policy);
             });
     }
@@ -101,9 +101,9 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_readRetentionPolicyFromEnvironment() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(QueryRuntimeVariableCleanup.class);
         runner
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .withInitializer(context -> {
                 var environment = context.getEnvironment();
                 environment
@@ -124,13 +124,13 @@ class RuntimeVariableCleanupConfigurationTest {
 
     @Test
     void should_allowReplacementStrategy() {
-        var replacement = mock(RuntimeVariableCleanup.class);
+        var replacement = mock(QueryRuntimeVariableCleanup.class);
         runner
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=TRANSIENT")
-            .withBean("replacementCleanup", RuntimeVariableCleanup.class, () -> replacement)
+            .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
-                assertThat(context).hasNotFailed().hasSingleBean(RuntimeVariableCleanup.class);
-                assertThat(context.getBean(RuntimeVariableCleanup.class)).isSameAs(replacement);
+                assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
+                assertThat(context.getBean(QueryRuntimeVariableCleanup.class)).isSameAs(replacement);
             });
     }
 }

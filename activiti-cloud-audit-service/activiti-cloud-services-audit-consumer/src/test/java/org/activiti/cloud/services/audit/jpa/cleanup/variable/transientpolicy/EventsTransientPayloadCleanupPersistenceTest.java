@@ -50,7 +50,7 @@ import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationErrorRec
 import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationRequestedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationResultReceivedEventImpl;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadBatchWriter;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.VariablePayloadUpdateStrategy;
@@ -101,12 +101,12 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class TransientPayloadCleanupPersistenceTest {
+class EventsTransientPayloadCleanupPersistenceTest {
 
     private LocalContainerEntityManagerFactoryBean factory;
     private EntityManager entityManager;
     private HikariDataSource dataSource;
-    private RuntimeVariableCleanup cleanup;
+    private EventsRuntimeVariableCleanup cleanup;
     private PayloadBatchWriter payloadBatchWriter;
 
     private final APIEventToEntityConverters eventConverters = new APIEventToEntityConverters(
@@ -343,7 +343,7 @@ class TransientPayloadCleanupPersistenceTest {
         })
             .given(failingStrategy)
             .update(any());
-        var failingCleanup = new TransientRuntimeVariableCleanup(entityManager, List.of(failingStrategy), 100);
+        var failingCleanup = new EventsTransientRuntimeVariableCleanup(entityManager, List.of(failingStrategy), 100);
         var terminal = new ProcessCompletedEventEntity();
         terminal.setProcessInstanceId("failed-batch");
         terminal.setAppName("app");

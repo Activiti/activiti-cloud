@@ -52,7 +52,7 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import tools.jackson.databind.json.JsonMapper;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class TransientPayloadCleanupPersistenceTest {
+class QueryTransientPayloadCleanupPersistenceTest {
 
     private LocalContainerEntityManagerFactoryBean factory;
     private EntityManager entityManager;
@@ -133,7 +133,7 @@ class TransientPayloadCleanupPersistenceTest {
         CloudRuntimeEvent<?, ?> terminal = state.equals("completed")
             ? new CloudProcessCompletedEventImpl(process)
             : new CloudProcessCancelledEventImpl(process);
-        var cleanup = new TransientRuntimeVariableCleanup(entityManager);
+        var cleanup = new QueryTransientRuntimeVariableCleanup(entityManager);
 
         Instant started = Instant.now();
         cleanup.cleanup(List.of(terminal, terminal));
@@ -174,7 +174,9 @@ class TransientPayloadCleanupPersistenceTest {
         var process = new ProcessInstanceImpl();
         process.setId("running");
 
-        new TransientRuntimeVariableCleanup(entityManager).cleanup(List.of(new CloudProcessStartedEventImpl(process)));
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
+            List.of(new CloudProcessStartedEventImpl(process))
+        );
 
         assertThat(entityManager.find(ProcessInstanceEntity.class, "running").getLastVariableCleanup()).isNull();
         assertThat(entityManager.find(TaskEntity.class, "task-running").getLastVariableCleanup()).isNull();
@@ -213,7 +215,7 @@ class TransientPayloadCleanupPersistenceTest {
         var statistics = factory.getObject().unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
-        new TransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
 
         assertThat(statistics.getEntityLoadCount()).isZero();
         assertThat(
@@ -277,7 +279,7 @@ class TransientPayloadCleanupPersistenceTest {
         var process = new ProcessInstanceImpl();
         process.setId("target");
 
-        new TransientRuntimeVariableCleanup(entityManager).cleanup(
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
             List.of(new CloudProcessCompletedEventImpl(process))
         );
 
@@ -311,7 +313,7 @@ class TransientPayloadCleanupPersistenceTest {
         process.setId(processId);
 
         Instant started = Instant.now();
-        new TransientRuntimeVariableCleanup(entityManager).cleanup(
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
             List.of(new CloudProcessCompletedEventImpl(process))
         );
         Instant finished = Instant.now();
@@ -355,7 +357,7 @@ class TransientPayloadCleanupPersistenceTest {
         var terminal = terminalEvent("empty", state);
 
         Instant started = Instant.now();
-        new TransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
         Instant finished = Instant.now();
 
         assertCleanupTimestamp("empty", started, finished);
@@ -368,7 +370,7 @@ class TransientPayloadCleanupPersistenceTest {
     void should_refreshCleanupTimestamp_whenCleanupRunsAgain(String state) {
         seed("repeated");
         var terminal = terminalEvent("repeated", state);
-        var cleanup = new TransientRuntimeVariableCleanup(entityManager);
+        var cleanup = new QueryTransientRuntimeVariableCleanup(entityManager);
         cleanup.cleanup(List.of(terminal));
         Instant previous = Instant.parse("2000-01-01T00:00:00Z");
         entityManager
