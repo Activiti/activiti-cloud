@@ -60,7 +60,8 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     @Override
     public void receiveCloudRuntimeEvent(@Headers Map<String, Object> headers, CloudRuntimeEvent<?, ?>... events) {
         if (events != null) {
-            convertAndSaveEvents(headers, events);
+            var entities = convertAndSaveEvents(headers, events);
+            payloadCleanup.ifAvailable(strategy -> strategy.cleanup(entities));
         }
     }
 
@@ -78,7 +79,6 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
             }
         }
         eventsRepository.saveAll(entities);
-        payloadCleanup.ifAvailable(strategy -> strategy.cleanup(entities));
 
         return entities;
     }
