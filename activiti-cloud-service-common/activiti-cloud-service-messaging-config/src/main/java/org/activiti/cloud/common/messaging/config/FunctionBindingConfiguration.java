@@ -18,12 +18,16 @@ package org.activiti.cloud.common.messaging.config;
 import static org.springframework.integration.handler.LoggingHandler.Level.DEBUG;
 
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
+import org.activiti.cloud.common.messaging.idempotent.IdempotentConsumerHandleMessageAdvice;
+import org.aopalliance.aop.Advice;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanExpressionContext;
 import org.springframework.beans.factory.config.BeanExpressionResolver;
@@ -146,6 +150,10 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
 
                         registerFunctionRegistration(functionDefinition, functionRegistration);
 
+                        final var advices = new ArrayList<MethodInterceptor>();
+
+                        advices.add(new IdempotentConsumerHandleMessageAdvice(beanName));
+
                         GenericSelector<Message<?>> selector = Optional.ofNullable(functionBinding)
                             .map(FunctionBinding::condition)
                             .filter(StringUtils::hasText)
@@ -174,6 +182,7 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
                             GenericHandler<Message> handler = (message, headers) -> {
                                 FunctionInvocationWrapper function = functionFromDefinition(functionDefinition);
                                 function.setSkipOutputConversion(false);
+
                                 return function.apply(
                                     messageContentTypeNormalizer.normalizeToExpected(message, expectedContentType)
                                 );
@@ -189,7 +198,7 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
                                         .discardChannel(FUNCTION_BINDING_SELECTOR_DISCARD_CHANNEL)
                                         .throwExceptionOnRejection(false)
                                 )
-                                .handle(Message.class, handler);
+                                .handle(Message.class, handler, spec -> spec.advice(advices.toArray(Advice[]::new)));
                             if (Function.class.isInstance(bean)) {
                                 functionFlowBuilder
                                     .bridge()
