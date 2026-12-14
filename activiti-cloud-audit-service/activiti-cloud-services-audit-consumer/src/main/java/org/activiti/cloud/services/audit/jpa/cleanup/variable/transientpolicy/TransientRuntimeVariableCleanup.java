@@ -24,8 +24,6 @@ import java.util.List;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
-import org.activiti.cloud.services.audit.jpa.events.ProcessCancelledAuditEventEntity;
-import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.VariablePayloadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,7 +55,7 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
     public void cleanup(List<AuditEventEntity> receivedEvents) {
         var cleanedProcesses = new HashSet<String>();
         for (AuditEventEntity event : receivedEvents) {
-            if (event instanceof ProcessCompletedEventEntity || event instanceof ProcessCancelledAuditEventEntity) {
+            if (event.endsProcessInstance()) {
                 String processInstanceId = event.getProcessInstanceId();
                 if (processInstanceId != null && cleanedProcesses.add(processInstanceId)) {
                     cleanProcess(processInstanceId, event.getAppName());

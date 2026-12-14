@@ -85,6 +85,10 @@ public abstract class AuditEventEntity {
         this.parentProcessInstanceId = cloudEvent.getParentProcessInstanceId();
     }
 
+    public boolean endsProcessInstance() {
+        return false;
+    }
+
     public String getEventId() {
         return eventId;
     }

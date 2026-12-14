@@ -32,6 +32,11 @@ public class ProcessCompletedEventEntity extends ProcessAuditEventEntity {
     }
 
     @Override
+    public boolean endsProcessInstance() {
+        return true;
+    }
+
+    @Override
     public String toString() {
         StringBuilder builder = new StringBuilder();
         builder.append("ProcessCompletedEventEntity [toString()=").append(super.toString()).append("]");
