@@ -20,7 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -32,8 +31,7 @@ import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContex
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -44,6 +42,7 @@ import org.springframework.integration.config.EnableIntegration;
 import org.springframework.integration.dsl.IntegrationFlow;
 import org.springframework.integration.test.context.SpringIntegrationTest;
 import org.springframework.integration.transaction.PseudoTransactionManager;
+import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.support.ErrorMessage;
@@ -81,14 +80,28 @@ class QueryConsumerAutoConfigurationTest {
         );
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = { true, false })
-    void should_createHandlerWithOptionalPayloadCleanup(boolean cleanupEnabled) {
+    @Test
+    void should_cleanPayloads_whenCleanupIsAvailable() {
         var beans = new DefaultListableBeanFactory();
         var payloadCleanup = mock(RuntimeVariableCleanup.class);
-        if (cleanupEnabled) {
-            beans.registerSingleton("payloadCleanup", payloadCleanup);
-        }
+        beans.registerSingleton("payloadCleanup", payloadCleanup);
+
+        var handled = handleMessage(beans.getBeanProvider(RuntimeVariableCleanup.class));
+
+        verify(payloadCleanup).cleanup(handled.message().getPayload());
+        verify(handled.channel()).send(handled.message());
+    }
+
+    @Test
+    void should_sendMessage_whenCleanupIsNotAvailable() {
+        var handled = handleMessage(new DefaultListableBeanFactory().getBeanProvider(RuntimeVariableCleanup.class));
+
+        verify(handled.channel()).send(handled.message());
+    }
+
+    private record HandledMessage(Message<List<CloudRuntimeEvent<?, ?>>> message, MessageChannel channel) {}
+
+    private HandledMessage handleMessage(ObjectProvider<RuntimeVariableCleanup> payloadCleanup) {
         var optimizer = mock(QueryEventHandlerContextOptimizer.class);
         var flow = mock(IntegrationFlow.class);
         var channel = mock(MessageChannel.class);
@@ -99,7 +112,7 @@ class QueryConsumerAutoConfigurationTest {
             mock(EntityManager.class),
             flow,
             100,
-            beans.getBeanProvider(RuntimeVariableCleanup.class)
+            payloadCleanup
         );
         List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
         var message = MessageBuilder.withPayload(events).build();
@@ -107,12 +120,7 @@ class QueryConsumerAutoConfigurationTest {
 
         new TransactionTemplate(new PseudoTransactionManager()).executeWithoutResult(tx -> handler.accept(message));
 
-        if (cleanupEnabled) {
-            verify(payloadCleanup).cleanup(events);
-        } else {
-            verifyNoInteractions(payloadCleanup);
-        }
-        verify(channel).send(message);
+        return new HandledMessage(message, channel);
     }
 
     @Configuration

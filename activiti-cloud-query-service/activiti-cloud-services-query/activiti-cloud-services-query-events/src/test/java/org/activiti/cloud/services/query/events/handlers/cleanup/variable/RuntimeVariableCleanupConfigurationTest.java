@@ -23,8 +23,6 @@ import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.config.EventHandlersAutoConfiguration;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class RuntimeVariableCleanupConfigurationTest {
@@ -39,22 +37,23 @@ class RuntimeVariableCleanupConfigurationTest {
         runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(RuntimeVariableCleanup.class));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "keep", "transient" })
-    void should_selectCleanupByPolicy(String policy) {
+    @Test
+    void should_createTransientCleanup_whenPolicyIsTransient() {
         runner
-            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy)
-            .run(context -> {
-                assertThat(context).hasNotFailed();
-                if (policy.equals("transient")) {
-                    assertThat(context).hasSingleBean(RuntimeVariableCleanup.class);
-                    assertThat(context.getBean(RuntimeVariableCleanup.class)).isInstanceOf(
-                        TransientRuntimeVariableCleanup.class
-                    );
-                } else {
-                    assertThat(context).doesNotHaveBean(RuntimeVariableCleanup.class);
-                }
-            });
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=transient")
+            .run(context ->
+                assertThat(context)
+                    .hasNotFailed()
+                    .getBean(RuntimeVariableCleanup.class)
+                    .isInstanceOf(TransientRuntimeVariableCleanup.class)
+            );
+    }
+
+    @Test
+    void should_notCreateCleanup_whenPolicyIsKeep() {
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=keep")
+            .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(RuntimeVariableCleanup.class));
     }
 
     @Test
