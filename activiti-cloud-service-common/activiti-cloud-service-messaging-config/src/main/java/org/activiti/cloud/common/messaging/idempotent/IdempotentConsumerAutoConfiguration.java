@@ -19,14 +19,9 @@ package org.activiti.cloud.common.messaging.idempotent;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.activiti.cloud.common.messaging.config.FunctionAnnotationService;
-import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
-import org.activiti.cloud.common.messaging.functional.InputBinding;
-import org.activiti.cloud.common.messaging.functional.OutputBinding;
 import org.activiti.cloud.common.messaging.spring.integration.SimpleTransactionalMetadataStore;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -36,15 +31,11 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.integration.channel.DirectChannel;
 import org.springframework.integration.metadata.ConcurrentMetadataStore;
 import org.springframework.integration.metadata.SimpleMetadataStore;
 import org.springframework.integration.transaction.PseudoTransactionManager;
-import org.springframework.messaging.MessageChannel;
-import org.springframework.messaging.support.InterceptableChannel;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.util.StringUtils;
 
 @AutoConfiguration
 @ConditionalOnProperty(name = "activiti.cloud.messaging.idempotent-consumer.enabled", matchIfMissing = true)
@@ -84,6 +75,11 @@ public class IdempotentConsumerAutoConfiguration {
     }
 
     @Bean
+    IdempotentConsumerDestinationBindingConfigurer idempotentConsumerDestinationBindingConfigurer() {
+        return new IdempotentConsumerDestinationBindingConfigurer();
+    }
+
+    @Bean
     IdempotentConsumerAspect idempotentConsumerAspect(
         @IdempotentConsumerMetadataStore ConcurrentMetadataStore idempotentConsumerMetadataStore,
         ObjectProvider<PlatformTransactionManager> transactionManager
@@ -107,60 +103,16 @@ public class IdempotentConsumerAutoConfiguration {
         FunctionAnnotationService functionAnnotationService,
         @IdempotentConsumerMetadataStore ConcurrentMetadataStore idempotentConsumerMetadataStore
     ) {
-        return new BeanPostProcessor() {
-            @Override
-            public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
-                if (bean instanceof MessageChannel messageChannel) {
-                    Optional.ofNullable(
-                        functionAnnotationService.findAnnotationOnBean(beanName, InputBinding.class)
-                    ).ifPresent(inputBinding ->
-                        Optional.ofNullable(
-                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentConsumer.class)
-                        )
-                            .filter(idempotentKey -> StringUtils.hasText(idempotentKey.value()))
-                            .ifPresent(idempotentKey ->
-                                InterceptableChannel.class
-                                    .cast(messageChannel)
-                                    .addInterceptor(
-                                        new IdempotentConsumerInputBindingInterceptor(
-                                            idempotentConsumerMetadataStore,
-                                            beanName,
-                                            idempotentKey
-                                        )
-                                    )
-                            )
-                    );
-                }
-
-                return bean;
-            }
-        };
+        return new IdempotentConsumerInputBindingPostProcessor(
+            functionAnnotationService,
+            idempotentConsumerMetadataStore
+        );
     }
 
     @Bean
     public BeanPostProcessor idempotentConsumerOutputBindingPostProcessor(
         FunctionAnnotationService functionAnnotationService
     ) {
-        return new BeanPostProcessor() {
-            @Override
-            public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
-                if (bean instanceof DirectChannel directChannel) {
-                    Optional.ofNullable(
-                        functionAnnotationService.findAnnotationOnBean(beanName, OutputBinding.class)
-                    ).ifPresent(outputBinding ->
-                        Optional.ofNullable(
-                            functionAnnotationService.findAnnotationOnBean(beanName, IdempotentConsumer.class)
-                        )
-                            .filter(it -> StringUtils.hasText(it.value()))
-                            .ifPresent(idempotentKey ->
-                                directChannel.addInterceptor(
-                                    new IdempotentConsumerOutputBindingInterceptor(idempotentKey)
-                                )
-                            )
-                    );
-                }
-                return bean;
-            }
-        };
+        return new IdempotentConsumerOutputBindingPostProcessor(functionAnnotationService);
     }
 }

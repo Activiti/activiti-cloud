@@ -66,7 +66,7 @@ public class IdempotentConsumerAspect {
                 metadataStore,
                 transactionTemplate,
                 beanName,
-                idempotentConsumer.value(),
+                idempotentConsumer,
                 functionBinding.input()
             );
 
@@ -96,7 +96,7 @@ public class IdempotentConsumerAspect {
                 metadataStore,
                 transactionTemplate,
                 beanName,
-                idempotentConsumer.value(),
+                idempotentConsumer,
                 functionBinding.input()
             );
 

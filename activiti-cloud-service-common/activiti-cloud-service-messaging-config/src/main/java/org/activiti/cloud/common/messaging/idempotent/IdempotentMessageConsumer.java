@@ -17,6 +17,7 @@
 package org.activiti.cloud.common.messaging.idempotent;
 
 import java.util.function.Consumer;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.integration.metadata.ConcurrentMetadataStore;
@@ -32,10 +33,10 @@ public class IdempotentMessageConsumer extends AbstractIdempotentMessageHandler<
         ConcurrentMetadataStore metadataStore,
         TransactionTemplate transactionTemplate,
         String beanName,
-        String headerName,
+        IdempotentConsumer idempotentConsumer,
         String inputBinding
     ) {
-        super(metadataStore, transactionTemplate, beanName, headerName, inputBinding);
+        super(metadataStore, transactionTemplate, beanName, idempotentConsumer, inputBinding);
         this.delegate = delegate;
     }
 

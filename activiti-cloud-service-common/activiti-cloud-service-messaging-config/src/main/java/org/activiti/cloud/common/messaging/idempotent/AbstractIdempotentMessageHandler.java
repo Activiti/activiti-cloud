@@ -19,6 +19,7 @@ package org.activiti.cloud.common.messaging.idempotent;
 import static org.springframework.integration.IntegrationMessageHeaderAccessor.DUPLICATE_MESSAGE;
 
 import java.util.function.Function;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +36,7 @@ public abstract class AbstractIdempotentMessageHandler<R> implements MethodInter
 
     private final TransactionTemplate transactionTemplate;
     private final String beanName;
-    private final String headerName;
+    private final IdempotentConsumer idempotentConsumer;
     private final String inputBinding;
 
     private final MessageProcessor<String> idempotentKeyStrategy;
@@ -46,14 +47,17 @@ public abstract class AbstractIdempotentMessageHandler<R> implements MethodInter
         ConcurrentMetadataStore metadataStore,
         TransactionTemplate transactionTemplate,
         String beanName,
-        String headerName,
+        IdempotentConsumer idempotentConsumer,
         String inputBinding
     ) {
         this.transactionTemplate = transactionTemplate;
         this.beanName = beanName;
-        this.headerName = headerName;
+        this.idempotentConsumer = idempotentConsumer;
         this.inputBinding = inputBinding;
-        this.idempotentKeyStrategy = new IdempotentConsumerInterceptorKeyStrategy(headerName, inputBinding);
+        this.idempotentKeyStrategy = new IdempotentConsumerInterceptorKeyStrategy(
+            idempotentConsumer.value(),
+            inputBinding
+        );
         this.messageSelector = new MetadataStoreSelector(this.idempotentKeyStrategy, metadataStore);
     }
 
@@ -61,8 +65,13 @@ public abstract class AbstractIdempotentMessageHandler<R> implements MethodInter
     protected final R executeIdempotently(Message<?> message, Function<Message<?>, R> action) {
         String storeKey = idempotentKeyStrategy.processMessage(message);
 
-        if (storeKey == null) {
-            log.warn("Missing idempotency header {} on {} function binding {}", headerName, beanName, inputBinding);
+        if (storeKey == null && !idempotentConsumer.required()) {
+            log.warn(
+                "Missing idempotency header {} on {} function binding {}",
+                idempotentConsumer,
+                beanName,
+                inputBinding
+            );
             return action.apply(message);
         }
 

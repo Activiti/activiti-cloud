@@ -22,6 +22,7 @@ import static org.activiti.cloud.common.messaging.config.test.TestBindingsChanne
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.INTEGRATION_REQUESTS;
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.INTEGRATION_RESULTS;
 import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.QUERY_CONSUMER;
+import static org.activiti.cloud.common.messaging.config.test.TestBindingsChannels.SCRIPT_RUNTIME_CONSUMER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -39,6 +40,7 @@ import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
 import org.activiti.cloud.common.messaging.config.FunctionBindingConfiguration.BindingResolver;
 import org.activiti.cloud.common.messaging.functional.Connector;
 import org.activiti.cloud.common.messaging.functional.ConnectorBinding;
+import org.activiti.cloud.common.messaging.functional.ConsumerConnector;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.common.messaging.functional.InputBinding;
@@ -65,6 +67,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.cloud.stream.binder.test.EnableTestBinder;
 import org.springframework.cloud.stream.binder.test.InputDestination;
 import org.springframework.cloud.stream.binder.test.OutputDestination;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -94,10 +97,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
         "spring.cloud.stream.bindings.commandConsumer.group=${spring.application.name}",
         "spring.cloud.stream.bindings.auditProducer.destination=engineEvents",
         "spring.cloud.stream.bindings.auditConsumer.destination=engineEvents",
-        "spring.cloud.stream.bindings.integrationRequests.destination=engineEvents",
-        "spring.cloud.stream.bindings.integrationResults.destination=auditEvents",
+        "spring.cloud.stream.bindings.integrationRequests.destination=auditConnector",
+        "spring.cloud.stream.bindings.integrationResults.destination=integrationResults",
         "spring.cloud.stream.bindings.queryConsumer.destination=engineEvents",
         "spring.cloud.stream.bindings.commandResults.destination=commandResults",
+        "spring.cloud.stream.bindings.scriptRuntimeConsumer.destination=script.EXECUTE",
+        "spring.cloud.stream.bindings.scriptRuntimeConsumer.group=${spring.application.name}",
     }
 )
 @EnableTestBinder
@@ -144,6 +149,9 @@ public class IdempotentConsumerFunctionBindingIT {
     @Autowired
     private IdempotentConsumerInterceptorFactory idempotentConsumerInterceptorFactory;
 
+    @Autowired
+    private StreamBridge streamBridge;
+
     @TestConfiguration
     static class ApplicationConfig implements IdempotentTestBindingsChannels {
 
@@ -175,6 +183,15 @@ public class IdempotentConsumerFunctionBindingIT {
         public Connector<?, ?> auditProcessorConnector() {
             return payload -> {
                 return "TestReply";
+            };
+        }
+
+        @Bean
+        @IdempotentConsumer("script.EXECUTE")
+        @ConnectorBinding(input = SCRIPT_RUNTIME_CONSUMER, connectorType = "script.EXECUTE")
+        public ConsumerConnector<Message<?>> scriptConnectorConsumer(TestBindingsChannels channels) {
+            return message -> {
+                channels.integrationResults().send(message);
             };
         }
 
@@ -276,7 +293,7 @@ public class IdempotentConsumerFunctionBindingIT {
     }
 
     @Test
-    public void idempotentConnectorBindings(CapturedOutput capturedOutput) {
+    void idempotentConnectorBindings(CapturedOutput capturedOutput) {
         // given
         final var auditProducerKey = UUID.randomUUID().toString();
 
@@ -288,7 +305,7 @@ public class IdempotentConsumerFunctionBindingIT {
             .build();
 
         // when
-        input.send(message, "engineEvents");
+        input.send(message, "auditConnector");
 
         // then
         Message<byte[]> reply = output.receive(1000, bindingResolver.getBindingDestination(INTEGRATION_RESULTS));
@@ -302,7 +319,7 @@ public class IdempotentConsumerFunctionBindingIT {
         ).isNotNull();
 
         // when
-        input.send(message, "engineEvents");
+        input.send(message, "auditConnector");
 
         // then
         assertThat(output.receive(1000, bindingResolver.getBindingDestination(INTEGRATION_RESULTS))).isNull();
@@ -311,6 +328,50 @@ public class IdempotentConsumerFunctionBindingIT {
         await().untilAsserted(() -> {
             assertThat(capturedOutput.getAll()).contains(
                 "Discarding duplicate message for %s".formatted("auditProcessorConnector")
+            );
+        });
+    }
+
+    @Test
+    void idempotentDynamicConnectorBindings(CapturedOutput capturedOutput) {
+        // given
+        Message<String> message = MessageBuilder.withPayload("console.log('hello, world!');")
+            .setHeader(FUNCTION_DESTINATION, "script.EXECUTE")
+            .setHeader("connectorType", "script.EXECUTE")
+            .setHeader("appVersion", "1")
+            .setHeader("resultDestination", INTEGRATION_RESULTS)
+            .build();
+
+        // when
+        streamBridge.send("script.EXECUTE", message);
+
+        // then
+        Message<byte[]> reply = output.receive(1000, bindingResolver.getBindingDestination(INTEGRATION_RESULTS));
+        assertThat(reply)
+            .isNotNull()
+            .satisfies(it -> assertThat(it.getHeaders()).containsKey("script.EXECUTE"));
+
+        assertThat(
+            idempotentReceiverMetadataStore.get(
+                SCRIPT_RUNTIME_CONSUMER.concat(":").concat(reply.getHeaders().get("script.EXECUTE", String.class))
+            )
+        ).isNotNull();
+
+        // when
+        input.send(
+            MessageBuilder.fromMessage(message)
+                .setHeader("script.EXECUTE", reply.getHeaders().get("script.EXECUTE", String.class))
+                .build(),
+            "script.EXECUTE"
+        );
+
+        // then
+        assertThat(output.receive(1000, bindingResolver.getBindingDestination(INTEGRATION_RESULTS))).isNull();
+
+        // then
+        await().untilAsserted(() -> {
+            assertThat(capturedOutput.getAll()).contains(
+                "Discarding duplicate message for %s".formatted("scriptConnectorConsumer")
             );
         });
     }
@@ -553,7 +614,10 @@ public class IdempotentConsumerFunctionBindingIT {
 
         assertThat(advice).isNotNull();
         assertThat(ReflectionTestUtils.getField(advice, "beanName")).isEqualTo(testCase.expectedResolvedBeanName());
-        assertThat(ReflectionTestUtils.getField(advice, "headerName")).isEqualTo(testCase.expectedHeaderName());
+        assertThat(ReflectionTestUtils.getField(advice, "idempotentConsumer")).isInstanceOfSatisfying(
+            IdempotentConsumer.class,
+            idempotentConsumer -> assertThat(idempotentConsumer.value()).isEqualTo(testCase.expectedHeaderName())
+        );
         assertThat(ReflectionTestUtils.getField(advice, "inputBinding")).isEqualTo(testCase.expectedInputBinding());
     }
 
@@ -605,21 +669,21 @@ public class IdempotentConsumerFunctionBindingIT {
 
     interface IdempotentTestBindingsChannels extends TestBindingsChannels {
         @Override
-        @InputBinding(value = COMMAND_CONSUMER)
+        @InputBinding(COMMAND_CONSUMER)
         @IdempotentConsumer(COMMAND_CONSUMER)
         default SubscribableChannel commandConsumer() {
             return MessageChannels.publishSubscribe(COMMAND_CONSUMER).getObject();
         }
 
         @Override
-        @OutputBinding(value = COMMAND_RESULTS)
+        @OutputBinding(COMMAND_RESULTS)
         @IdempotentConsumer(COMMAND_RESULTS)
         default MessageChannel commandResults() {
             return MessageChannels.direct(COMMAND_RESULTS).getObject();
         }
 
         @Override
-        @OutputBinding(value = AUDIT_PRODUCER)
+        @OutputBinding(AUDIT_PRODUCER)
         @IdempotentConsumer(AUDIT_PRODUCER)
         default MessageChannel auditProducer() {
             return MessageChannels.direct(AUDIT_PRODUCER).getObject();

@@ -25,6 +25,7 @@ import org.springframework.test.context.TestPropertySource;
         "activiti.cloud.messaging.function-router.routes.auditConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.queryConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.integrationRequests.enabled=true",
+        "activiti.cloud.messaging.function-router.routes.scriptRuntimeConsumer.enabled=true",
     }
 )
 @Import(IdempotentConsumerFunctionBindingFunctionRouterEnabledIT.ApplicationConfig.class)

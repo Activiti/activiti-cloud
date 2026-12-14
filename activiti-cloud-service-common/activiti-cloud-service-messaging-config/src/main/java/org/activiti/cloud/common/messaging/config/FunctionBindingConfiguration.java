@@ -28,8 +28,6 @@ import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.idempotent.IdempotentConsumerHandleMessageAdvice;
 import org.aopalliance.aop.Advice;
 import org.aopalliance.intercept.MethodInterceptor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanExpressionContext;
 import org.springframework.beans.factory.config.BeanExpressionResolver;
@@ -61,7 +59,6 @@ public class FunctionBindingConfiguration extends AbstractFunctionalBindingConfi
     public static final String FUNCTION_BINDING_SELECTOR_DISCARD_FLOW = "functionBindingSelectorDiscardFlow";
     public static final String FUNCTION_BINDING_SELECTOR_DISCARD_CHANNEL = "functionBindingSelectorDiscardChannel";
     public static final String NULL_CHANNEL = "nullChannel";
-    private static final Logger log = LoggerFactory.getLogger(FunctionBindingConfiguration.class);
 
     @Bean
     public BindingResolver bindingResolver(

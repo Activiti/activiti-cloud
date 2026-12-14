@@ -21,12 +21,14 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.integration.IntegrationMessageHeaderAccessor.DUPLICATE_MESSAGE;
 
+import java.lang.annotation.Annotation;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
 import org.activiti.cloud.common.messaging.spring.integration.SimpleTransactionalMetadataStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -70,7 +72,14 @@ class IdempotentMessageFunctionTest {
 
     static Stream<Arguments> handlerTypes() {
         HandlerFactory functionFactory = (delegate, store, tx) ->
-            new IdempotentMessageFunction<>(delegate, store, tx, FUNCTION_NAME, HEADER_NAME, BINDING_PREFIX);
+            new IdempotentMessageFunction<>(
+                delegate,
+                store,
+                tx,
+                FUNCTION_NAME,
+                idempotentConsumer(HEADER_NAME),
+                BINDING_PREFIX
+            );
 
         HandlerFactory consumerFactory = (delegate, store, tx) -> {
             IdempotentMessageConsumer consumer = new IdempotentMessageConsumer(
@@ -78,7 +87,7 @@ class IdempotentMessageFunctionTest {
                 store,
                 tx,
                 FUNCTION_NAME,
-                HEADER_NAME,
+                idempotentConsumer(HEADER_NAME),
                 BINDING_PREFIX
             );
             return msg -> {
@@ -327,5 +336,24 @@ class IdempotentMessageFunctionTest {
         int getRollbackCount() {
             return rollbackCount.get();
         }
+    }
+
+    private static IdempotentConsumer idempotentConsumer(String headerName) {
+        return new IdempotentConsumer() {
+            @Override
+            public Class<? extends Annotation> annotationType() {
+                return IdempotentConsumer.class;
+            }
+
+            @Override
+            public String value() {
+                return headerName;
+            }
+
+            @Override
+            public boolean required() {
+                return false;
+            }
+        };
     }
 }
