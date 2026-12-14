@@ -24,6 +24,7 @@ import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.common.messaging.config.PartitionedChannelGracefulShutdown;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannels;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
@@ -32,7 +33,6 @@ import org.activiti.cloud.services.query.events.handlers.cleanup.variable.Runtim
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -107,14 +107,16 @@ public class QueryConsumerAutoConfiguration {
         EntityManager entityManager,
         IntegrationFlow queryEventsQueueIntegrationFlow,
         @Value("${activiti.cloud.query.consumer.message-handler.chunk-size:100}") Integer chunkSize,
-        ObjectProvider<RuntimeVariableCleanup> payloadCleanup
+        RuntimeVariableCleanup payloadCleanup,
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
     ) {
         return new QueryConsumerMessageHandler(
             eventHandlerContext,
             optimizer,
             entityManager,
             queryEventsQueueIntegrationFlow.getInputChannel(),
-            payloadCleanup
+            payloadCleanup,
+            policy
         ).chunkSize(chunkSize);
     }
 

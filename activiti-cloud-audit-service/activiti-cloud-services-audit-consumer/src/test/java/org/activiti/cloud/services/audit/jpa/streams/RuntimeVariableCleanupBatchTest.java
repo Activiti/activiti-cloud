@@ -23,17 +23,19 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 
 import java.util.List;
 import java.util.Map;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 
 class RuntimeVariableCleanupBatchTest {
 
@@ -41,11 +43,14 @@ class RuntimeVariableCleanupBatchTest {
     private final APIEventToEntityConverters converters = mock(APIEventToEntityConverters.class);
     private final EventToEntityConverter converter = mock(EventToEntityConverter.class);
     private final RuntimeVariableCleanup strategy = mock(RuntimeVariableCleanup.class);
-    private final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+
+    @BeforeEach
+    void configurePolicySupport() {
+        given(strategy.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
+    }
 
     @Test
     void should_saveBatchBeforeInvokingStrategy() {
-        beans.registerSingleton("cleanup", strategy);
         var entity = prepareEvent();
 
         handler().receiveCloudRuntimeEvent(Map.of("id", "batch"), new CloudProcessCompletedEventImpl());
@@ -56,18 +61,20 @@ class RuntimeVariableCleanupBatchTest {
     }
 
     @Test
-    void should_saveWithoutCleanup_whenNoStrategyIsConfigured() {
+    void should_saveWithoutCleanup_whenPolicyIsNotSupported() {
         var entity = prepareEvent();
 
-        handler().receiveCloudRuntimeEvent(Map.of("id", "batch"), new CloudProcessCompletedEventImpl());
+        handler(VariableRetentionPolicy.KEEP).receiveCloudRuntimeEvent(
+            Map.of("id", "batch"),
+            new CloudProcessCompletedEventImpl()
+        );
 
         then(repository).should().saveAll(List.of(entity));
-        then(strategy).shouldHaveNoInteractions();
+        then(strategy).should(never()).cleanup(anyList());
     }
 
     @Test
     void should_notCleanup_whenSavingFails() {
-        beans.registerSingleton("cleanup", strategy);
         prepareEvent();
         given(repository.saveAll(any())).willThrow(new IllegalStateException("save failed"));
 
@@ -78,12 +85,11 @@ class RuntimeVariableCleanupBatchTest {
             IllegalStateException.class
         );
 
-        then(strategy).shouldHaveNoInteractions();
+        then(strategy).should(never()).cleanup(anyList());
     }
 
     @Test
     void should_propagateCleanupFailure() {
-        beans.registerSingleton("cleanup", strategy);
         prepareEvent();
         willThrow(new IllegalStateException("cleanup failed")).given(strategy).cleanup(anyList());
 
@@ -95,6 +101,19 @@ class RuntimeVariableCleanupBatchTest {
             .hasMessage("cleanup failed");
     }
 
+    @Test
+    void should_cleanup_whenStrategySupportsKeep() {
+        given(strategy.supports(VariableRetentionPolicy.KEEP)).willReturn(true);
+        var entity = prepareEvent();
+
+        handler(VariableRetentionPolicy.KEEP).receiveCloudRuntimeEvent(
+            Map.of("id", "batch"),
+            new CloudProcessCompletedEventImpl()
+        );
+
+        then(strategy).should().cleanup(List.of(entity));
+    }
+
     private ProcessCompletedEventEntity prepareEvent() {
         var entity = new ProcessCompletedEventEntity();
         given(converters.getConverterByEventTypeName("PROCESS_COMPLETED")).willReturn(converter);
@@ -103,10 +122,10 @@ class RuntimeVariableCleanupBatchTest {
     }
 
     private AuditConsumerChannelHandlerImpl handler() {
-        return new AuditConsumerChannelHandlerImpl(
-            repository,
-            converters,
-            beans.getBeanProvider(RuntimeVariableCleanup.class)
-        );
+        return handler(VariableRetentionPolicy.TRANSIENT);
+    }
+
+    private AuditConsumerChannelHandlerImpl handler(VariableRetentionPolicy policy) {
+        return new AuditConsumerChannelHandlerImpl(repository, converters, strategy, policy);
     }
 }

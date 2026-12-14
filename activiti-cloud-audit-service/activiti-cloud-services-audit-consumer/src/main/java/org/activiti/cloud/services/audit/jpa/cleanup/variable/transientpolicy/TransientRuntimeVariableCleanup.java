@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.RuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
@@ -49,6 +50,11 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
         this.pageSize = pageSize;
         this.entityManager = entityManager;
         this.payloadUpdateStrategies = List.copyOf(payloadUpdateStrategies);
+    }
+
+    @Override
+    public boolean supports(VariableRetentionPolicy policy) {
+        return policy == VariableRetentionPolicy.TRANSIENT;
     }
 
     @Override

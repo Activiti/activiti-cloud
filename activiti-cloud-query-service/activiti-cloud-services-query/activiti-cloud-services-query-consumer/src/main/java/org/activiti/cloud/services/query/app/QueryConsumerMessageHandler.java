@@ -19,10 +19,10 @@ import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.function.Consumer;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,9 +42,10 @@ public class QueryConsumerMessageHandler
         QueryEventHandlerContextOptimizer optimizer,
         EntityManager entityManager,
         MessageChannel queryEventsChannel,
-        ObjectProvider<RuntimeVariableCleanup> payloadCleanup
+        RuntimeVariableCleanup payloadCleanup,
+        VariableRetentionPolicy policy
     ) {
-        super(eventHandlerContext, optimizer, entityManager, payloadCleanup);
+        super(eventHandlerContext, optimizer, entityManager, payloadCleanup, policy);
         this.queryEventsChannel = queryEventsChannel;
     }
 

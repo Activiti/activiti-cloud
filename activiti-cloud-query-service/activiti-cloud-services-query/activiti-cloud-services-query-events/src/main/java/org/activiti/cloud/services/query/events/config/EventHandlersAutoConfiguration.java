@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.events.config;
 
 import jakarta.persistence.EntityManager;
 import java.util.Set;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.handlers.ApplicationDeployedEventHandler;
@@ -70,10 +71,9 @@ import org.activiti.cloud.services.query.events.handlers.VariableDeletedEventHan
 import org.activiti.cloud.services.query.events.handlers.VariableUpdatedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.TransientRuntimeVariableCleanup;
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
@@ -85,9 +85,16 @@ public class EventHandlersAutoConfiguration {
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer fetchingOptimizer,
         EntityManager entityManager,
-        ObjectProvider<RuntimeVariableCleanup> payloadCleanup
+        RuntimeVariableCleanup payloadCleanup,
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
     ) {
-        return new QueryConsumerChannelHandler(eventHandlerContext, fetchingOptimizer, entityManager, payloadCleanup);
+        return new QueryConsumerChannelHandler(
+            eventHandlerContext,
+            fetchingOptimizer,
+            entityManager,
+            payloadCleanup,
+            policy
+        );
     }
 
     @Bean
@@ -110,11 +117,6 @@ public class EventHandlersAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(RuntimeVariableCleanup.class)
-    @ConditionalOnProperty(
-        name = "activiti.cloud.processing-data.variables.retention-policy",
-        havingValue = "transient",
-        matchIfMissing = false
-    )
     public RuntimeVariableCleanup queryPayloadCleanup(EntityManager entityManager) {
         return new TransientRuntimeVariableCleanup(entityManager);
     }

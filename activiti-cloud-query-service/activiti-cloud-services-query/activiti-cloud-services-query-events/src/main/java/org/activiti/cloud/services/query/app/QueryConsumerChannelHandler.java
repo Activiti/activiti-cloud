@@ -23,10 +23,10 @@ import java.util.stream.Gatherers;
 import org.activiti.cloud.api.events.CloudRuntimeEventSorter;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,19 +36,22 @@ public class QueryConsumerChannelHandler {
     private final QueryEventHandlerContext eventHandlerContext;
     private final QueryEventHandlerContextOptimizer optimizer;
     private final EntityManager entityManager;
-    private final ObjectProvider<RuntimeVariableCleanup> payloadCleanup;
+    private final RuntimeVariableCleanup payloadCleanup;
+    private final boolean cleanupEnabled;
     private int chunkSize = 100;
 
     public QueryConsumerChannelHandler(
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer optimizer,
         EntityManager entityManager,
-        ObjectProvider<RuntimeVariableCleanup> payloadCleanup
+        RuntimeVariableCleanup payloadCleanup,
+        VariableRetentionPolicy policy
     ) {
         this.optimizer = optimizer;
         this.eventHandlerContext = eventHandlerContext;
         this.entityManager = entityManager;
         this.payloadCleanup = payloadCleanup;
+        this.cleanupEnabled = payloadCleanup.supports(policy);
     }
 
     public void receive(List<CloudRuntimeEvent<?, ?>> events, Map<String, Object> headers) {
@@ -69,7 +72,9 @@ public class QueryConsumerChannelHandler {
                     entityManager.clear();
                 }
             });
-        payloadCleanup.ifAvailable(strategy -> strategy.cleanup(events));
+        if (cleanupEnabled) {
+            payloadCleanup.cleanup(events);
+        }
     }
 
     public QueryConsumerChannelHandler chunkSize(int chunkSize) {
