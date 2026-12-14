@@ -363,9 +363,10 @@ class TaskAdminControllerImplIT {
             .perform(bulkAssign(List.of("task-1", "task-2"), "assignee", "Team workload change"))
             .andExpect(status().isOk());
 
-        assertThat(changeSeenByRuntime.get()).isEqualTo(
-            new TaskAssignmentHistoryContext.Change("ASSIGNED", "Team workload change", Set.of("task-1", "task-2"))
-        );
+        assertThat(changeSeenByRuntime.get())
+            .returns("ASSIGNED", TaskAssignmentHistoryContext.Change::action)
+            .returns("Team workload change", TaskAssignmentHistoryContext.Change::reason)
+            .returns(Set.of("task-1", "task-2"), TaskAssignmentHistoryContext.Change::taskIds);
     }
 
     @ParameterizedTest
