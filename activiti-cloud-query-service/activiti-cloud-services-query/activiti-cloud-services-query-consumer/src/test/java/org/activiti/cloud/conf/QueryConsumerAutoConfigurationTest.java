@@ -17,23 +17,24 @@ package org.activiti.cloud.conf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
@@ -81,27 +82,29 @@ class QueryConsumerAutoConfigurationTest {
     }
 
     @Test
-    void should_cleanPayloads_whenCleanupIsAvailable() {
-        var beans = new DefaultListableBeanFactory();
+    void should_cleanPayloads_whenPolicyIsSupported() {
         var payloadCleanup = mock(RuntimeVariableCleanup.class);
-        beans.registerSingleton("payloadCleanup", payloadCleanup);
+        given(payloadCleanup.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
 
-        var handled = handleMessage(beans.getBeanProvider(RuntimeVariableCleanup.class));
+        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.TRANSIENT);
 
         verify(payloadCleanup).cleanup(handled.message().getPayload());
         verify(handled.channel()).send(handled.message());
     }
 
     @Test
-    void should_sendMessage_whenCleanupIsNotAvailable() {
-        var handled = handleMessage(new DefaultListableBeanFactory().getBeanProvider(RuntimeVariableCleanup.class));
+    void should_sendMessage_whenPolicyIsNotSupported() {
+        var payloadCleanup = mock(RuntimeVariableCleanup.class);
+
+        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.KEEP);
 
         verify(handled.channel()).send(handled.message());
+        verify(payloadCleanup, never()).cleanup(anyList());
     }
 
     private record HandledMessage(Message<List<CloudRuntimeEvent<?, ?>>> message, MessageChannel channel) {}
 
-    private HandledMessage handleMessage(ObjectProvider<RuntimeVariableCleanup> payloadCleanup) {
+    private HandledMessage handleMessage(RuntimeVariableCleanup payloadCleanup, VariableRetentionPolicy policy) {
         var optimizer = mock(QueryEventHandlerContextOptimizer.class);
         var flow = mock(IntegrationFlow.class);
         var channel = mock(MessageChannel.class);
@@ -112,7 +115,8 @@ class QueryConsumerAutoConfigurationTest {
             mock(EntityManager.class),
             flow,
             100,
-            payloadCleanup
+            payloadCleanup,
+            policy
         );
         List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
         var message = MessageBuilder.withPayload(events).build();

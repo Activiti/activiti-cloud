@@ -17,7 +17,10 @@ package org.activiti.cloud.services.query.events.handlers.cleanup.variable;
 
 import java.util.List;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 
 public interface RuntimeVariableCleanup {
+    boolean supports(VariableRetentionPolicy policy);
+
     void cleanup(List<CloudRuntimeEvent<?, ?>> events);
 }

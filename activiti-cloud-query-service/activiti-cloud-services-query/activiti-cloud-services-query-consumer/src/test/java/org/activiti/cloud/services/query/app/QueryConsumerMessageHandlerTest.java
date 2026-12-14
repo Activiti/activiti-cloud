@@ -18,13 +18,13 @@ package org.activiti.cloud.services.query.app;
 import static java.util.Arrays.asList;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import jakarta.persistence.EntityManager;
@@ -32,6 +32,7 @@ import java.util.List;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessStartedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
@@ -40,7 +41,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.integration.transaction.PseudoTransactionManager;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -67,22 +67,14 @@ public class QueryConsumerMessageHandlerTest {
     @Mock
     private RuntimeVariableCleanup payloadCleanup;
 
-    private final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
-
     @BeforeEach
     void setUp() {
-        consumer = new QueryConsumerMessageHandler(
-            eventHandlerContext,
-            optimizer,
-            entityManager,
-            queryEventsChannel,
-            beans.getBeanProvider(RuntimeVariableCleanup.class)
-        );
+        given(payloadCleanup.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
+        consumer = consumer(VariableRetentionPolicy.TRANSIENT);
     }
 
     @Test
     void should_cleanupBeforePublishingQueryEvents_whenStrategyIsConfigured() {
-        beans.registerSingleton("payloadCleanup", payloadCleanup);
         var event = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(event);
         var message = MessageBuilder.withPayload(events).build();
@@ -100,7 +92,6 @@ public class QueryConsumerMessageHandlerTest {
 
     @Test
     void should_notPublishQueryEvents_whenCleanupFails() {
-        beans.registerSingleton("payloadCleanup", payloadCleanup);
         var event = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(event);
         var message = MessageBuilder.withPayload(events).build();
@@ -117,6 +108,7 @@ public class QueryConsumerMessageHandlerTest {
 
     @Test
     void handleMessageShouldHandleReceivedEventsAndPublishQueryEventMessage() {
+        consumer = consumer(VariableRetentionPolicy.KEEP);
         //given
         CloudProcessCreatedEventImpl processCreatedEvent = new CloudProcessCreatedEventImpl();
         CloudProcessStartedEventImpl processStartedEvent = new CloudProcessStartedEventImpl();
@@ -137,12 +129,12 @@ public class QueryConsumerMessageHandlerTest {
         verify(entityManager).flush();
         verify(entityManager).clear();
         verify(queryEventsChannel).send(message);
+        verify(payloadCleanup, never()).cleanup(anyList());
     }
 
     @Test
     void receiveShouldNotPublishQueryEventsMessageWhenEventHandlingFails() {
         //given
-        beans.registerSingleton("payloadCleanup", payloadCleanup);
         CloudProcessCreatedEventImpl processCreatedEvent = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(processCreatedEvent);
 
@@ -159,7 +151,7 @@ public class QueryConsumerMessageHandlerTest {
 
         //then
         verify(eventHandlerContext).handle(processCreatedEvent);
-        verifyNoInteractions(payloadCleanup);
+        verify(payloadCleanup, never()).cleanup(anyList());
         verify(entityManager, never()).flush();
         verify(entityManager).clear();
         verify(queryEventsChannel, never()).send(any(Message.class));
@@ -192,5 +184,16 @@ public class QueryConsumerMessageHandlerTest {
         verify(entityManager).flush();
         verify(entityManager).clear();
         verify(queryEventsChannel, never()).send(any(Message.class));
+    }
+
+    private QueryConsumerMessageHandler consumer(VariableRetentionPolicy policy) {
+        return new QueryConsumerMessageHandler(
+            eventHandlerContext,
+            optimizer,
+            entityManager,
+            queryEventsChannel,
+            payloadCleanup,
+            policy
+        );
     }
 }

@@ -23,6 +23,7 @@ import java.util.Objects;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.process.model.events.CloudProcessCancelledEvent;
 import org.activiti.cloud.api.process.model.events.CloudProcessCompletedEvent;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +62,11 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
 
     public TransientRuntimeVariableCleanup(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    @Override
+    public boolean supports(VariableRetentionPolicy policy) {
+        return policy == VariableRetentionPolicy.TRANSIENT;
     }
 
     @Override

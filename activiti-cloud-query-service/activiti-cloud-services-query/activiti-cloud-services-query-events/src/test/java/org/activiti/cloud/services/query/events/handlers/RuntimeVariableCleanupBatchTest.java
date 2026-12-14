@@ -23,6 +23,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -30,11 +31,11 @@ import java.util.Map;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.RuntimeVariableCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 
 class RuntimeVariableCleanupBatchTest {
 
@@ -42,16 +43,15 @@ class RuntimeVariableCleanupBatchTest {
     private final QueryEventHandlerContextOptimizer optimizer = mock(QueryEventHandlerContextOptimizer.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final RuntimeVariableCleanup strategy = mock(RuntimeVariableCleanup.class);
-    private final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
 
     @BeforeEach
     void configureOptimizer() {
         given(optimizer.optimize(anyList())).willAnswer(call -> call.getArgument(0));
+        given(strategy.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
     }
 
     @Test
     void should_cleanupOriginalBatchOnce_afterAllChunksAreFlushed() {
-        beans.registerSingleton("cleanup", strategy);
         var completed = new CloudProcessCompletedEventImpl();
         var created = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(completed, created);
@@ -67,22 +67,23 @@ class RuntimeVariableCleanupBatchTest {
         order.verify(entityManager).flush();
         order.verify(entityManager).clear();
         order.verify(strategy).cleanup(same(events));
+        then(strategy).should().supports(VariableRetentionPolicy.TRANSIENT);
         then(strategy).shouldHaveNoMoreInteractions();
     }
 
     @Test
-    void should_processBatch_whenNoCleanupStrategyIsConfigured() {
+    void should_processBatch_whenPolicyIsNotSupported() {
         var event = new CloudProcessCreatedEventImpl();
 
-        consumer().receive(List.of(event), Map.of());
+        consumer(VariableRetentionPolicy.KEEP).receive(List.of(event), Map.of());
 
         then(handlers).should().handle(event);
         then(entityManager).should().flush();
+        then(strategy).should(never()).cleanup(anyList());
     }
 
     @Test
     void should_notCleanup_whenEventHandlingFails() {
-        beans.registerSingleton("cleanup", strategy);
         var event = new CloudProcessCreatedEventImpl();
         willThrow(new IllegalStateException("handler failed")).given(handlers).handle(event);
 
@@ -90,13 +91,12 @@ class RuntimeVariableCleanupBatchTest {
         List<CloudRuntimeEvent<?, ?>> events = List.of(event);
         assertThatThrownBy(() -> consumer.receive(events, Map.of())).isInstanceOf(IllegalStateException.class);
 
-        then(strategy).shouldHaveNoInteractions();
+        then(strategy).should(never()).cleanup(anyList());
         then(entityManager).should().clear();
     }
 
     @Test
     void should_propagateCleanupFailure() {
-        beans.registerSingleton("cleanup", strategy);
         willThrow(new IllegalStateException("cleanup failed")).given(strategy).cleanup(anyList());
 
         var consumer = consumer();
@@ -106,12 +106,21 @@ class RuntimeVariableCleanupBatchTest {
             .hasMessage("cleanup failed");
     }
 
+    @Test
+    void should_cleanup_whenStrategySupportsKeep() {
+        given(strategy.supports(VariableRetentionPolicy.KEEP)).willReturn(true);
+        List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
+
+        consumer(VariableRetentionPolicy.KEEP).receive(events, Map.of());
+
+        then(strategy).should().cleanup(events);
+    }
+
     private QueryConsumerChannelHandler consumer() {
-        return new QueryConsumerChannelHandler(
-            handlers,
-            optimizer,
-            entityManager,
-            beans.getBeanProvider(RuntimeVariableCleanup.class)
-        );
+        return consumer(VariableRetentionPolicy.TRANSIENT);
+    }
+
+    private QueryConsumerChannelHandler consumer(VariableRetentionPolicy policy) {
+        return new QueryConsumerChannelHandler(handlers, optimizer, entityManager, strategy, policy);
     }
 }

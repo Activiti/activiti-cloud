@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannelHandler;
@@ -29,7 +30,6 @@ import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.transaction.annotation.Propagation;
@@ -44,16 +44,19 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     private final EventsRepository eventsRepository;
 
     private final APIEventToEntityConverters eventConverters;
-    private final ObjectProvider<RuntimeVariableCleanup> payloadCleanup;
+    private final RuntimeVariableCleanup payloadCleanup;
+    private final boolean cleanupEnabled;
 
     public AuditConsumerChannelHandlerImpl(
         EventsRepository eventsRepository,
         APIEventToEntityConverters eventConverters,
-        ObjectProvider<RuntimeVariableCleanup> payloadCleanup
+        RuntimeVariableCleanup payloadCleanup,
+        VariableRetentionPolicy policy
     ) {
         this.eventsRepository = eventsRepository;
         this.eventConverters = eventConverters;
         this.payloadCleanup = payloadCleanup;
+        this.cleanupEnabled = payloadCleanup.supports(policy);
     }
 
     @SuppressWarnings("unchecked")
@@ -61,7 +64,9 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     public void receiveCloudRuntimeEvent(@Headers Map<String, Object> headers, CloudRuntimeEvent<?, ?>... events) {
         if (events != null) {
             var entities = convertAndSaveEvents(headers, events);
-            payloadCleanup.ifAvailable(strategy -> strategy.cleanup(entities));
+            if (cleanupEnabled) {
+                payloadCleanup.cleanup(entities);
+            }
         }
     }
 
