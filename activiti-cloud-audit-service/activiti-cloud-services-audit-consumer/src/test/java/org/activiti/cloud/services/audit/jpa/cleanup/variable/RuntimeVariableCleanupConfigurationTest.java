@@ -67,27 +67,30 @@ class RuntimeVariableCleanupConfigurationTest {
         );
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "keep", "transient" })
-    void should_selectCleanupByPolicy(String policy) {
+    @Test
+    void should_createTransientCleanup_whenPolicyIsTransient() {
         runner
-            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy)
-            .run(context -> {
-                assertThat(context).hasNotFailed();
-                if (policy.equals("transient")) {
-                    assertThat(context)
-                        .hasSingleBean(RuntimeVariableCleanup.class)
-                        .hasSingleBean(PayloadBatchWriter.class);
-                    assertThat(context.getBean(RuntimeVariableCleanup.class)).isInstanceOf(
-                        TransientRuntimeVariableCleanup.class
-                    );
-                } else {
-                    assertThat(context)
-                        .doesNotHaveBean(RuntimeVariableCleanup.class)
-                        .doesNotHaveBean(PayloadBatchWriter.class)
-                        .doesNotHaveBean(PayloadUpdateStrategy.class);
-                }
-            });
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=transient")
+            .run(context ->
+                assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(PayloadBatchWriter.class)
+                    .getBean(RuntimeVariableCleanup.class)
+                    .isInstanceOf(TransientRuntimeVariableCleanup.class)
+            );
+    }
+
+    @Test
+    void should_notCreateCleanup_whenPolicyIsKeep() {
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=keep")
+            .run(context ->
+                assertThat(context)
+                    .hasNotFailed()
+                    .doesNotHaveBean(RuntimeVariableCleanup.class)
+                    .doesNotHaveBean(PayloadBatchWriter.class)
+                    .doesNotHaveBean(PayloadUpdateStrategy.class)
+            );
     }
 
     @Test

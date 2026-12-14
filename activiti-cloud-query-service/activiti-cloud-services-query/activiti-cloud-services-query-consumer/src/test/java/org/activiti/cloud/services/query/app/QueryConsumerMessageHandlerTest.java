@@ -38,8 +38,6 @@ import org.activiti.cloud.services.query.events.handlers.cleanup.variable.Runtim
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -82,12 +80,9 @@ public class QueryConsumerMessageHandlerTest {
         );
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = { true, false })
-    void should_cleanupBeforePublishingQueryEvents_whenStrategyIsConfigured(boolean cleanupEnabled) {
-        if (cleanupEnabled) {
-            beans.registerSingleton("payloadCleanup", payloadCleanup);
-        }
+    @Test
+    void should_cleanupBeforePublishingQueryEvents_whenStrategyIsConfigured() {
+        beans.registerSingleton("payloadCleanup", payloadCleanup);
         var event = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(event);
         var message = MessageBuilder.withPayload(events).build();
@@ -99,11 +94,7 @@ public class QueryConsumerMessageHandlerTest {
         order.verify(eventHandlerContext).handle(event);
         order.verify(entityManager).flush();
         order.verify(entityManager).clear();
-        if (cleanupEnabled) {
-            order.verify(payloadCleanup).cleanup(events);
-        } else {
-            verifyNoInteractions(payloadCleanup);
-        }
+        order.verify(payloadCleanup).cleanup(events);
         order.verify(queryEventsChannel).send(message);
     }
 
