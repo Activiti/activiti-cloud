@@ -55,8 +55,6 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
 
     @Override
     public void cleanup(List<AuditEventEntity> receivedEvents) {
-        entityManager.flush();
-        entityManager.clear();
         var cleanedProcesses = new HashSet<String>();
         for (AuditEventEntity event : receivedEvents) {
             if (event instanceof ProcessCompletedEventEntity || event instanceof ProcessCancelledAuditEventEntity) {
@@ -76,6 +74,8 @@ public class TransientRuntimeVariableCleanup implements RuntimeVariableCleanup {
             appName,
             startTime
         );
+        entityManager.flush();
+        entityManager.clear();
         var eventsProcessed = new LinkedHashMap<String, Integer>();
         Long lastId = null;
         List<AuditEventEntity> events;
