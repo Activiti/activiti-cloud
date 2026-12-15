@@ -20,6 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,6 +94,30 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
 
         assertThat(foundActivityTypeColumn).isTrue();
         assertThat(foundStartedDateColumn).isTrue();
+    }
+
+    @Test
+    void shouldCreateActivityTypeNameStartedDateIndexForBpmnActivity() throws Exception {
+        List<String> columns = new ArrayList<>();
+
+        try (
+            Connection connection = dataSource.getConnection();
+            ResultSet indexes = connection.getMetaData().getIndexInfo(null, null, "BPMN_ACTIVITY", false, false)
+        ) {
+            while (indexes.next()) {
+                if ("BPMN_ACTIVITY_TYPE_NAME_STARTEDDATE_IDX".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                    columns.add(
+                        "%d:%s:%s".formatted(
+                            indexes.getShort("ORDINAL_POSITION"),
+                            indexes.getString("COLUMN_NAME").toUpperCase(Locale.ROOT),
+                            indexes.getString("ASC_OR_DESC")
+                        )
+                    );
+                }
+            }
+        }
+
+        assertThat(columns).containsExactly("1:ACTIVITY_TYPE:A", "2:ACTIVITY_NAME:A", "3:STARTED_DATE:D");
     }
 
     @Test

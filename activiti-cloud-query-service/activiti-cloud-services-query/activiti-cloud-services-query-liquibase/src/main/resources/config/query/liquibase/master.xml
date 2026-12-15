@@ -1474,4 +1474,14 @@
     </rollback>
   </changeSet>
 
+  <changeSet author="activiti-query"
+             id="h2-schema-alter57" dbms="h2">
+    <sqlFile dbms="h2"
+             encoding="utf8"
+             path="changelog/57-alter.h2.schema.9.2.0.sql"
+             relativeToChangelogFile="true"
+             splitStatements="true"
+             stripComments="true"/>
+  </changeSet>
+
 </databaseChangeLog>
