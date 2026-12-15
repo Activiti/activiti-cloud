@@ -108,7 +108,7 @@ public class QueryConsumerMessageHandlerTest {
 
     @Test
     void handleMessageShouldHandleReceivedEventsAndPublishQueryEventMessage() {
-        consumer = consumer(VariableRetentionPolicy.KEEP);
+        consumer = consumer(VariableRetentionPolicy.PERSISTENT);
         //given
         CloudProcessCreatedEventImpl processCreatedEvent = new CloudProcessCreatedEventImpl();
         CloudProcessStartedEventImpl processStartedEvent = new CloudProcessStartedEventImpl();

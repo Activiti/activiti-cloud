@@ -16,6 +16,6 @@
 package org.activiti.cloud.common.properties;
 
 public enum VariableRetentionPolicy {
-    KEEP,
+    PERSISTENT,
     TRANSIENT,
 }

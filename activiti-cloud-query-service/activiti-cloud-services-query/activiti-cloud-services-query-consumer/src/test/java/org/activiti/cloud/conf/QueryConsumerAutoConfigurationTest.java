@@ -96,7 +96,7 @@ class QueryConsumerAutoConfigurationTest {
     void should_sendMessage_whenPolicyIsNotSupported() {
         var payloadCleanup = mock(QueryRuntimeVariableCleanup.class);
 
-        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.KEEP);
+        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.PERSISTENT);
 
         verify(handled.channel()).send(handled.message());
         verify(payloadCleanup, never()).cleanup(anyList());

@@ -64,7 +64,7 @@ class EventsRuntimeVariableCleanupBatchTest {
     void should_saveWithoutCleanup_whenPolicyIsNotSupported() {
         var entity = prepareEvent();
 
-        handler(VariableRetentionPolicy.KEEP).receiveCloudRuntimeEvent(
+        handler(VariableRetentionPolicy.PERSISTENT).receiveCloudRuntimeEvent(
             Map.of("id", "batch"),
             new CloudProcessCompletedEventImpl()
         );
@@ -102,11 +102,11 @@ class EventsRuntimeVariableCleanupBatchTest {
     }
 
     @Test
-    void should_cleanup_whenStrategySupportsKeep() {
-        given(strategy.supports(VariableRetentionPolicy.KEEP)).willReturn(true);
+    void should_cleanup_whenStrategySupportsPersistent() {
+        given(strategy.supports(VariableRetentionPolicy.PERSISTENT)).willReturn(true);
         var entity = prepareEvent();
 
-        handler(VariableRetentionPolicy.KEEP).receiveCloudRuntimeEvent(
+        handler(VariableRetentionPolicy.PERSISTENT).receiveCloudRuntimeEvent(
             Map.of("id", "batch"),
             new CloudProcessCompletedEventImpl()
         );

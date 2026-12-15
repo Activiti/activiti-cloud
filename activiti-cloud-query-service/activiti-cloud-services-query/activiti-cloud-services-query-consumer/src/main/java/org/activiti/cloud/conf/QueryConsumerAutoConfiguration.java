@@ -108,7 +108,7 @@ public class QueryConsumerAutoConfiguration {
         IntegrationFlow queryEventsQueueIntegrationFlow,
         @Value("${activiti.cloud.query.consumer.message-handler.chunk-size:100}") Integer chunkSize,
         QueryRuntimeVariableCleanup payloadCleanup,
-        @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
     ) {
         return new QueryConsumerMessageHandler(
             eventHandlerContext,
