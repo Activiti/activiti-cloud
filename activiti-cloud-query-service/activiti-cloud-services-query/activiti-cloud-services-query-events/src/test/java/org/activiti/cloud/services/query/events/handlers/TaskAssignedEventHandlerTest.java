@@ -296,7 +296,7 @@ class TaskAssignedEventHandlerTest {
 
     @Test
     void handleShouldPairAClaimReceivedBeforeItsReleaseByReassignmentId() {
-        givenExistingTask(Task.TaskStatus.ASSIGNED, "previous");
+        TaskEntity queryTaskEntity = givenExistingTask(Task.TaskStatus.ASSIGNED, "previous");
         TypedQuery<TaskAssignmentHistoryEntity> query = givenLatestHistory();
         CloudTaskAssignedEventImpl claim = taskAssignedEvent("new");
         claim.setActor("admin");
@@ -328,6 +328,9 @@ class TaskAssignedEventHandlerTest {
             .returns("new", TaskAssignmentHistoryEntity::getNewAssignee)
             .returns(release.getTimestamp(), TaskAssignmentHistoryEntity::getTimestamp)
             .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
+        assertThat(queryTaskEntity)
+            .returns("new", TaskEntity::getAssignee)
+            .returns(Task.TaskStatus.ASSIGNED, TaskEntity::getStatus);
     }
 
     @SuppressWarnings("unchecked")

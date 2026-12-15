@@ -39,6 +39,7 @@ import org.activiti.cloud.services.query.app.repository.TaskAssignmentHistoryRep
 import org.activiti.cloud.services.query.app.repository.TaskRepository;
 import org.activiti.cloud.services.query.model.QueryException;
 import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
+import org.activiti.cloud.services.query.model.TaskEntity;
 import org.activiti.cloud.services.query.rest.payload.TaskAssignmentHistoryResponse;
 import org.activiti.cloud.services.test.containers.KeycloakContainerApplicationInitializer;
 import org.activiti.cloud.services.test.identity.IdentityTokenProducer;
@@ -233,6 +234,46 @@ class QueryTaskAssignmentHistoryIT {
         queryConsumer.receive(List.of(release, claim), Map.of());
         assertThat(historyRepository.findByTaskIdOrderByTimestampDescIdDesc(taskId)).hasSize(2);
         assertThat(taskRepository.findById(taskId).orElseThrow().getAssignee()).isEqualTo("new-user");
+    }
+
+    @Test
+    void shouldKeepTheNewAssigneeWhenAReassignmentClaimArrivesBeforeItsRelease() {
+        String taskId = createTask("ddo-test-user");
+        CloudTaskAssignedEventImpl release = assignment("reassign-release", 715L, taskId, null, "ASSIGNED", "Handover");
+        CloudTaskAssignedEventImpl claim = assignment(
+            "reassign-claim",
+            728L,
+            taskId,
+            "new-user",
+            "ASSIGNED",
+            "Handover"
+        );
+        release.setCommandId("release-command");
+        claim.setCommandId("claim-command");
+        release.setReassignmentId("reassignment-id");
+        claim.setReassignmentId("reassignment-id");
+        producer.send(claim);
+        producer.send(release);
+
+        await().untilAsserted(() -> {
+            assertThat(receiptRepository.existsById(release.getId())).isTrue();
+            assertThat(historyEntries(taskId))
+                .extracting(
+                    TaskAssignmentHistoryResponse::id,
+                    TaskAssignmentHistoryResponse::previousAssignee,
+                    TaskAssignmentHistoryResponse::newAssignee,
+                    TaskAssignmentHistoryResponse::action,
+                    TaskAssignmentHistoryResponse::reason
+                )
+                .containsExactly(
+                    tuple("reassign-claim", "ddo-test-user", "new-user", "ASSIGNED", "Handover"),
+                    tuple("created-" + taskId, null, "ddo-test-user", "ASSIGNED", null)
+                );
+        });
+
+        assertThat(taskRepository.findById(taskId).orElseThrow())
+            .returns("new-user", TaskEntity::getAssignee)
+            .returns(Task.TaskStatus.ASSIGNED, TaskEntity::getStatus);
     }
 
     @Test

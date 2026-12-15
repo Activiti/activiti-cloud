@@ -61,24 +61,37 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
         String assignee = eventTask.getAssignee();
         entityManager.persist(new TaskAssignmentEventReceiptEntity(event.getId(), eventTask.getId()));
         String previousAssignee = queryTaskEntity.getAssignee();
-        boolean pairedReassignment = completePendingReassignment(taskAssignedEvent, assignee);
-        if (!Objects.equals(previousAssignee, assignee) && !pairedReassignment) {
-            TaskAssignmentHistoryEntity history = new TaskAssignmentHistoryEntity(
-                event.getId(),
-                eventTask.getId(),
-                event.getActor(),
-                previousAssignee,
-                assignee,
-                resolveAssignmentAction(taskAssignedEvent.getAssignmentAction(), assignee),
-                event.getTimestamp()
-            );
-            history.setReason(taskAssignedEvent.getReason());
-            history.setActorUsername(taskAssignedEvent.getActorUsername());
-            if (ASSIGNED.equals(taskAssignedEvent.getAssignmentAction())) {
-                history.setReassignmentId(taskAssignedEvent.getReassignmentId());
-            }
-            entityManager.persist(history);
+        Optional<TaskAssignmentHistoryEntity> pairedHistory = completePendingReassignment(taskAssignedEvent, assignee);
+        if (pairedHistory.isEmpty() && !Objects.equals(previousAssignee, assignee)) {
+            recordHistory(taskAssignedEvent, previousAssignee, assignee);
         }
+        if (pairedHistory.isPresent() && !StringUtils.hasLength(assignee)) {
+            // The release leg arrived after its claim; the task already reflects the newer assignee.
+            return;
+        }
+        updateTask(queryTaskEntity, taskAssignedEvent, assignee);
+    }
+
+    private void recordHistory(CloudTaskAssignedEvent event, String previousAssignee, String assignee) {
+        TaskAssignmentHistoryEntity history = new TaskAssignmentHistoryEntity(
+            event.getId(),
+            event.getEntity().getId(),
+            event.getActor(),
+            previousAssignee,
+            assignee,
+            resolveAssignmentAction(event.getAssignmentAction(), assignee),
+            event.getTimestamp()
+        );
+        history.setReason(event.getReason());
+        history.setActorUsername(event.getActorUsername());
+        if (ASSIGNED.equals(event.getAssignmentAction())) {
+            history.setReassignmentId(event.getReassignmentId());
+        }
+        entityManager.persist(history);
+    }
+
+    private void updateTask(TaskEntity queryTaskEntity, CloudTaskAssignedEvent taskAssignedEvent, String assignee) {
+        Task eventTask = taskAssignedEvent.getEntity();
         queryTaskEntity.setAssignee(assignee);
         if (StringUtils.hasLength(assignee)) {
             queryTaskEntity.setStatus(Task.TaskStatus.ASSIGNED);
@@ -104,9 +117,12 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
         return action == null ? ASSIGNED : action;
     }
 
-    private boolean completePendingReassignment(CloudTaskAssignedEvent event, String assignee) {
+    private Optional<TaskAssignmentHistoryEntity> completePendingReassignment(
+        CloudTaskAssignedEvent event,
+        String assignee
+    ) {
         if (!ASSIGNED.equals(event.getAssignmentAction()) || !StringUtils.hasLength(event.getReassignmentId())) {
-            return false;
+            return Optional.empty();
         }
         boolean isClaim = StringUtils.hasLength(assignee);
         Stream<TaskAssignmentHistoryEntity> matchingHistory = entityManager
@@ -132,7 +148,7 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
                 history.setActorUsername(event.getActorUsername());
             }
         });
-        return pairedHistory.isPresent();
+        return pairedHistory;
     }
 
     private static boolean matchesReassignment(
