@@ -629,7 +629,7 @@ public class TasksIT {
         outputDestination.clear();
 
         AssignTasksWithReasonPayload bulkAssignment = new AssignTasksWithReasonPayload();
-        bulkAssignment.setTaskIds(List.of(firstTaskId, completedTask.getId(), "unknown-id", secondTaskId));
+        bulkAssignment.setTaskIds(List.of(firstTaskId, completedTask.getId(), "unknown-id", secondTaskId, firstTaskId));
         bulkAssignment.setAssignee("hruser");
         bulkAssignment.setReason("Team workload change");
 
@@ -678,6 +678,74 @@ public class TasksIT {
                 tuple(firstTaskId, "Team workload change"),
                 tuple(secondTaskId, "Team workload change")
             );
+    }
+
+    @Test
+    public void adminShouldBulkAssignALargeBatchAndReportEveryTaskInOrder() {
+        //given
+        List<ResponseEntity<CloudProcessInstance>> processInstances = new ArrayList<>();
+        List<String> taskIds = new ArrayList<>();
+        for (int index = 0; index < 250; index++) {
+            ResponseEntity<CloudProcessInstance> processInstance = processInstanceRestTemplate.startProcess(
+                processDefinitionIds.get(SIMPLE_PROCESS)
+            );
+            processInstances.add(processInstance);
+            taskIds.add(processInstanceRestTemplate.getTasks(processInstance).getBody().iterator().next().getId());
+        }
+        identityTokenProducer.withTestUser("testadmin");
+        outputDestination.clear();
+
+        AssignTasksWithReasonPayload bulkAssignment = new AssignTasksWithReasonPayload();
+        bulkAssignment.setTaskIds(taskIds);
+        bulkAssignment.setAssignee("hruser");
+        bulkAssignment.setReason("Team workload change");
+
+        //when
+        ResponseEntity<JsonNode> responseEntity = taskRestTemplate.adminBulkAssignTasks(bulkAssignment);
+
+        //then
+        assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(
+            responseEntity
+                .getBody()
+                .at("/list/entries")
+                .valueStream()
+                .map(entry -> entry.get("entry"))
+        )
+            .extracting(
+                entry -> entry.get("taskId").asString(),
+                entry -> entry.get("status").asString(),
+                entry -> entry.at("/task/assignee").asString(null)
+            )
+            .containsExactlyElementsOf(
+                taskIds
+                    .stream()
+                    .map(taskId -> tuple(taskId, "SUCCESS", "hruser"))
+                    .toList()
+            );
+
+        List<CloudTaskAssignedEvent> events = new ArrayList<>();
+        Message<byte[]> message;
+        while ((message = outputDestination.receive(1000, "engineEvents")) != null) {
+            for (CloudRuntimeEvent<?, ?> event : objectMapper.readValue(
+                message.getPayload(),
+                CloudRuntimeEvent[].class
+            )) {
+                if (event instanceof CloudTaskAssignedEvent assigned) {
+                    events.add(assigned);
+                }
+            }
+        }
+        assertThat(events)
+            .extracting(event -> event.getEntity().getId())
+            .containsExactlyElementsOf(taskIds);
+        assertThat(events).extracting(CloudTaskAssignedEvent::getReason).containsOnly("Team workload change");
+        assertThat(events)
+            .extracting(CloudTaskAssignedEvent::getReassignmentId)
+            .doesNotContainNull()
+            .containsOnly(events.getFirst().getReassignmentId());
+
+        processInstances.forEach(processInstanceRestTemplate::adminDelete);
     }
 
     @Test
