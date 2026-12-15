@@ -1068,7 +1068,15 @@ public class FunctionRouterBindingConfigurationIT {
         }, functionExecutor);
 
         //when
-        functionRouterExecutorFactory.destroy();
+        final var current = functionRouterExecutorFactory.getTimeout();
+
+        try {
+            functionRouterExecutorFactory.setTimeout(Duration.ofMillis(1000));
+
+            functionRouterExecutorFactory.destroy();
+        } finally {
+            functionRouterExecutorFactory.setTimeout(current);
+        }
 
         //then
         assertThat(futureResult.get()).isNull();
