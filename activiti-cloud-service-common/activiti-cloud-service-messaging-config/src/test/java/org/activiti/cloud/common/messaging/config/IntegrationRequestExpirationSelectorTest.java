@@ -29,10 +29,12 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 
+@Isolated
 class IntegrationRequestExpirationSelectorTest {
 
     private static final Instant NOW = Instant.parse("2026-10-09T10:00:00Z");
