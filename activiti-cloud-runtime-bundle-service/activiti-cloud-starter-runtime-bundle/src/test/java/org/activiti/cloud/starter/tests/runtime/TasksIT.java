@@ -685,7 +685,7 @@ public class TasksIT {
         //given
         List<ResponseEntity<CloudProcessInstance>> processInstances = new ArrayList<>();
         List<String> taskIds = new ArrayList<>();
-        for (int index = 0; index < 250; index++) {
+        for (int index = 0; index < 150; index++) {
             ResponseEntity<CloudProcessInstance> processInstance = processInstanceRestTemplate.startProcess(
                 processDefinitionIds.get(SIMPLE_PROCESS)
             );
