@@ -65,7 +65,7 @@ class QueryConsumerChannelHandlerTest {
             optimizer,
             entityManager,
             payloadCleanup,
-            VariableRetentionPolicy.KEEP
+            VariableRetentionPolicy.PERSISTENT
         );
     }
 

@@ -64,7 +64,7 @@ public class AuditJPAStreamsAutoConfiguration {
         EventsRepository eventsRepository,
         APIEventToEntityConverters eventConverters,
         EventsRuntimeVariableCleanup payloadCleanup,
-        @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
     ) {
         return new AuditConsumerChannelHandlerImpl(eventsRepository, eventConverters, payloadCleanup, policy);
     }

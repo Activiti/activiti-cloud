@@ -70,7 +70,7 @@ class AuditConsumerChannelHandlerImplTest {
             eventsRepository,
             converters,
             payloadCleanup,
-            VariableRetentionPolicy.KEEP
+            VariableRetentionPolicy.PERSISTENT
         );
     }
 

@@ -62,13 +62,13 @@ class EventsRuntimeVariableCleanupConfigurationTest {
         .withBean(APIEventToEntityConverters.class, () -> mock(APIEventToEntityConverters.class));
 
     @Test
-    void should_defaultToKeep_whenPolicyIsAbsent() {
+    void should_defaultToPersistent_whenPolicyIsAbsent() {
         var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
             .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
-                then(replacement).should().supports(VariableRetentionPolicy.KEEP);
+                then(replacement).should().supports(VariableRetentionPolicy.PERSISTENT);
             });
     }
 
@@ -87,15 +87,17 @@ class EventsRuntimeVariableCleanupConfigurationTest {
     }
 
     @Test
-    void should_createCleanup_whenPolicyIsKeep() {
-        runner.withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=KEEP").run(context -> {
-            assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
-            var cleanup = context.getBean(EventsRuntimeVariableCleanup.class);
-            assertThat(cleanup).isInstanceOf(EventsTransientRuntimeVariableCleanup.class);
-            assertThat(cleanup.supports(VariableRetentionPolicy.KEEP)).isFalse();
-            assertThat(context).hasSingleBean(PayloadBatchWriter.class);
-            assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
-        });
+    void should_createCleanup_whenPolicyIsPersistent() {
+        runner
+            .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=PERSISTENT")
+            .run(context -> {
+                assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
+                var cleanup = context.getBean(EventsRuntimeVariableCleanup.class);
+                assertThat(cleanup).isInstanceOf(EventsTransientRuntimeVariableCleanup.class);
+                assertThat(cleanup.supports(VariableRetentionPolicy.PERSISTENT)).isFalse();
+                assertThat(context).hasSingleBean(PayloadBatchWriter.class);
+                assertThat(context.getBeansOfType(PayloadUpdateStrategy.class)).hasSize(4);
+            });
     }
 
     @ParameterizedTest
@@ -112,7 +114,7 @@ class EventsRuntimeVariableCleanupConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "UNKNOWN", "TRANSIENT_EXTRA" })
+    @ValueSource(strings = { "UNKNOWN", "KEEP", "TRANSIENT_EXTRA" })
     void should_rejectUnknownRetentionPolicy(String policy) {
         runner
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy)

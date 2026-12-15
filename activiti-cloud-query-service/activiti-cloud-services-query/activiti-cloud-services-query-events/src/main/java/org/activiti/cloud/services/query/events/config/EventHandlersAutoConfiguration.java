@@ -86,7 +86,7 @@ public class EventHandlersAutoConfiguration {
         QueryEventHandlerContextOptimizer fetchingOptimizer,
         EntityManager entityManager,
         QueryRuntimeVariableCleanup payloadCleanup,
-        @Value("${activiti.cloud.processing-data.variables.retention-policy:KEEP}") VariableRetentionPolicy policy
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
     ) {
         return new QueryConsumerChannelHandler(
             eventHandlerContext,
