@@ -42,7 +42,7 @@ runs:
 
     - name: Publish Test Report
       id: publish-report
-      uses: dorny/test-reporter@c543e67913db787671bf80b1d807659310bc767e # v3.3.0
+      uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
       with:
         name: Slow Test Results (> ${{ inputs.slow-threshold }}s)
         path: '${{ runner.temp }}/filtered-slow-test-reports/**/TEST-*.xml'

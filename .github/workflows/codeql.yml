@@ -69,19 +69,19 @@ jobs:
        distribution: 'corretto'
 
     - name: Set up Maven
-      uses: Alfresco/alfresco-build-tools/.github/actions/setup-maven@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+      uses: Alfresco/alfresco-build-tools/.github/actions/setup-maven@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
       with:
         version: ${{ env.MAVEN_VERSION }}
 
     - name: Authenticate with Cloudsmith
-      uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+      uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
       with:
         oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
         verify-auth: "true"
 
     # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         languages: ${{ matrix.language }}
         # If you wish to specify custom queries, you can do so here or in a config file.
@@ -115,6 +115,6 @@ jobs:
     #     ./location_of_script_within_repo/buildscript.sh
 
     - name: Perform CodeQL Analysis
-      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         category: "/language:${{matrix.language}}"
