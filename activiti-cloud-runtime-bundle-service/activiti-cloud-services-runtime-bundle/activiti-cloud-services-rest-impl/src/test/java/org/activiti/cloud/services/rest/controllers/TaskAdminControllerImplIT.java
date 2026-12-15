@@ -398,7 +398,7 @@ class TaskAdminControllerImplIT {
     void bulkAssignShouldAcceptExactlyTheDefaultLimit() throws Exception {
         given(taskAdminRuntime.assignMultipleWithResults(any())).willReturn(List.of());
 
-        this.mockMvc.perform(bulkAssign(taskIds(1000), "assignee", null)).andExpect(status().isOk());
+        this.mockMvc.perform(bulkAssign(taskIds(150), "assignee", null)).andExpect(status().isOk());
 
         then(taskAdminRuntime).should().assignMultipleWithResults(any());
     }
@@ -411,7 +411,7 @@ class TaskAdminControllerImplIT {
         void bulkAssignShouldAcceptMoreTaskIdsThanTheDefaultLimit() throws Exception {
             given(taskAdminRuntime.assignMultipleWithResults(any())).willReturn(List.of());
 
-            mockMvc.perform(bulkAssign(taskIds(1001), "assignee", null)).andExpect(status().isOk());
+            mockMvc.perform(bulkAssign(taskIds(151), "assignee", null)).andExpect(status().isOk());
 
             then(taskAdminRuntime).should().assignMultipleWithResults(any());
         }
@@ -423,8 +423,8 @@ class TaskAdminControllerImplIT {
             Arguments.of(List.of(), "assignee", "taskIds must not be empty"),
             Arguments.of(Arrays.asList("task-1", null), "assignee", "taskIds must not contain null or blank values"),
             Arguments.of(List.of("task-1", " "), "assignee", "taskIds must not contain null or blank values"),
-            Arguments.of(taskIds(1001), "assignee", "Exceeded max limit of 1000 elements"),
-            Arguments.of(Collections.nCopies(1001, "task-1"), "assignee", "Exceeded max limit of 1000 elements"),
+            Arguments.of(taskIds(151), "assignee", "Exceeded max limit of 150 elements"),
+            Arguments.of(Collections.nCopies(151, "task-1"), "assignee", "Exceeded max limit of 150 elements"),
             Arguments.of(List.of("task-1"), null, "assignee must not be blank"),
             Arguments.of(List.of("task-1"), " ", "assignee must not be blank")
         );
