@@ -32,6 +32,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class VariablePayloadEventTest {
 
@@ -61,6 +63,35 @@ class VariablePayloadEventTest {
         assertThat(event.getVariableInstance().getProcessInstanceId()).isEqualTo("process");
         assertThat(event.getVariableInstance().getTaskId()).isEqualTo("task");
         assertThat((Object) event.getVariableInstance().getValue()).isNull();
+    }
+
+    @Test
+    void should_preserveMissingVariableInstance() {
+        var event = new VariableUpdatedEventEntity();
+        assertThat(event.isVariablePayloadEmpty()).isTrue();
+
+        event.clearVariablePayloads();
+        event.clearVariablePayloads();
+
+        assertThat(event.getVariableInstance()).isNull();
+        assertThat(event.getPreviousValue()).isNull();
+        assertThat(event.isVariablePayloadEmpty()).isTrue();
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "previous secret")
+    void should_clearPreviousValueWhenVariableInstanceIsMissing(String previousValue) {
+        var event = new VariableUpdatedEventEntity();
+        event.setPreviousValue(new VariableValue<>(previousValue));
+        assertThat(event.isVariablePayloadEmpty()).isFalse();
+
+        event.clearVariablePayloads();
+        event.clearVariablePayloads();
+
+        assertThat(event.getVariableInstance()).isNull();
+        assertThat(event.getPreviousValue()).isNull();
+        assertThat(event.isVariablePayloadEmpty()).isTrue();
     }
 
     @Test
@@ -223,8 +254,7 @@ class VariablePayloadEventTest {
             arguments(named("previous", instance(null)), new VariableValue<>("previous secret"), false),
             arguments(named("both", instance("secret")), new VariableValue<>("previous secret"), false),
             arguments(named("null-previous", instance(null)), new VariableValue<>(null), false),
-            arguments(named("empty", instance(null)), null, true),
-            arguments(named("missing", null), null, true)
+            arguments(named("empty", instance(null)), null, true)
         );
     }
 
