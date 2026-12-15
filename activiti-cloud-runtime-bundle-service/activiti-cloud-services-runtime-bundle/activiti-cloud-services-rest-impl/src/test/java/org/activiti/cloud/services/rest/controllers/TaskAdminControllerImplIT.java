@@ -385,6 +385,24 @@ class TaskAdminControllerImplIT {
         then(taskAdminRuntime).shouldHaveNoInteractions();
     }
 
+    @Test
+    void bulkAssignShouldReturnBadRequestWithoutAssigningWhenReasonIsLongerThan255Characters() throws Exception {
+        this.mockMvc
+            .perform(bulkAssign(List.of("task-1"), "assignee", "x".repeat(256)))
+            .andExpect(status().isBadRequest());
+
+        then(taskAdminRuntime).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void bulkAssignShouldAcceptExactlyTheDefaultLimit() throws Exception {
+        given(taskAdminRuntime.assignMultipleWithResults(any())).willReturn(List.of());
+
+        this.mockMvc.perform(bulkAssign(taskIds(1000), "assignee", null)).andExpect(status().isOk());
+
+        then(taskAdminRuntime).should().assignMultipleWithResults(any());
+    }
+
     @Nested
     @TestPropertySource(properties = "activiti.cloud.rest.bulk-assign.max-items.enabled=false")
     class BulkAssignWithoutMaxItemsLimit {
@@ -406,6 +424,7 @@ class TaskAdminControllerImplIT {
             Arguments.of(Arrays.asList("task-1", null), "assignee", "taskIds must not contain null or blank values"),
             Arguments.of(List.of("task-1", " "), "assignee", "taskIds must not contain null or blank values"),
             Arguments.of(taskIds(1001), "assignee", "Exceeded max limit of 1000 elements"),
+            Arguments.of(Collections.nCopies(1001, "task-1"), "assignee", "Exceeded max limit of 1000 elements"),
             Arguments.of(List.of("task-1"), null, "assignee must not be blank"),
             Arguments.of(List.of("task-1"), " ", "assignee must not be blank")
         );
