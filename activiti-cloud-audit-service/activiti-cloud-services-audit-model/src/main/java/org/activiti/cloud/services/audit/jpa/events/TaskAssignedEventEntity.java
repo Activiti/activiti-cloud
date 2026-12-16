@@ -20,6 +20,7 @@ import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.OneToOne;
+import java.util.Objects;
 import org.activiti.cloud.api.task.model.events.CloudTaskAssignedEvent;
 
 @Entity(name = TaskAssignedEventEntity.TASK_ASSIGNED_EVENT)
@@ -43,6 +44,23 @@ public class TaskAssignedEventEntity extends TaskAuditEventEntity {
 
     public TaskAssignmentEventMetadataEntity getAssignmentMetadata() {
         return assignmentMetadata;
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        TaskAssignedEventEntity other = (TaskAssignedEventEntity) obj;
+        return getId() != null && Objects.equals(getId(), other.getId());
     }
 
     @Override
