@@ -15,8 +15,11 @@
  */
 package org.activiti.cloud.services.audit.jpa.events;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.OneToOne;
 import org.activiti.cloud.api.task.model.events.CloudTaskAssignedEvent;
 
 @Entity(name = TaskAssignedEventEntity.TASK_ASSIGNED_EVENT)
@@ -25,10 +28,21 @@ public class TaskAssignedEventEntity extends TaskAuditEventEntity {
 
     protected static final String TASK_ASSIGNED_EVENT = "TaskAssignedEvent";
 
+    @OneToOne(mappedBy = "taskAssignedEvent", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    private TaskAssignmentEventMetadataEntity assignmentMetadata;
+
     public TaskAssignedEventEntity() {}
 
     public TaskAssignedEventEntity(CloudTaskAssignedEvent cloudEvent) {
         super(cloudEvent);
+        TaskAssignmentEventMetadataEntity metadata = new TaskAssignmentEventMetadataEntity(this, cloudEvent);
+        if (metadata.hasMetadata()) {
+            this.assignmentMetadata = metadata;
+        }
+    }
+
+    public TaskAssignmentEventMetadataEntity getAssignmentMetadata() {
+        return assignmentMetadata;
     }
 
     @Override
