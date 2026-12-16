@@ -38,12 +38,12 @@ jobs:
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
       - name: Authenticate with Cloudsmith
-        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
           oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
           verify-auth: "true"
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@4830389c264afb68f5a973a080492f9670abda96 # v19.20.0
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
           java-version: '25'
           java-distribution: 'corretto'
