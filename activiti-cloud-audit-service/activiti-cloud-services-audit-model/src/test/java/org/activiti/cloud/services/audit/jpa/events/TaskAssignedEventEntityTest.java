@@ -17,9 +17,13 @@ package org.activiti.cloud.services.audit.jpa.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.Stream;
 import org.activiti.api.task.model.impl.TaskImpl;
 import org.activiti.cloud.api.task.model.impl.events.CloudTaskAssignedEventImpl;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class TaskAssignedEventEntityTest {
 
@@ -55,22 +59,33 @@ class TaskAssignedEventEntityTest {
         TaskAssignedEventEntity entity = new TaskAssignedEventEntity();
         TaskAssignedEventEntity other = new TaskAssignedEventEntity();
 
-        assertThat(entity).isEqualTo(entity).isNotEqualTo(other);
+        assertThat(entity).isNotEqualTo(other);
         assertThat(other).isNotEqualTo(entity);
         other.setId(1L);
         assertThat(entity).isNotEqualTo(other);
         assertThat(other).isNotEqualTo(entity);
     }
 
-    @Test
-    void shouldDistinguishNullAndOtherEventTypes() {
+    @ParameterizedTest
+    @MethodSource("equalityCases")
+    void shouldRespectEqualityContract(AuditEventEntity entity, AuditEventEntity other, boolean expected) {
+        assertThat(entity.equals(other)).isEqualTo(expected);
+    }
+
+    private static Stream<Arguments> equalityCases() {
+        TaskAssignedEventEntity transientEntity = new TaskAssignedEventEntity();
         TaskAssignedEventEntity entity = new TaskAssignedEventEntity();
         TaskCreatedEventEntity other = new TaskCreatedEventEntity();
         entity.setId(1L);
         other.setId(1L);
 
-        assertThat(entity).isNotEqualTo(null).isNotEqualTo(other);
-        assertThat(other).isNotEqualTo(entity);
+        return Stream.of(
+            Arguments.of(transientEntity, transientEntity, true),
+            Arguments.of(entity, entity, true),
+            Arguments.of(entity, null, false),
+            Arguments.of(entity, other, false),
+            Arguments.of(other, entity, false)
+        );
     }
 
     @Test
