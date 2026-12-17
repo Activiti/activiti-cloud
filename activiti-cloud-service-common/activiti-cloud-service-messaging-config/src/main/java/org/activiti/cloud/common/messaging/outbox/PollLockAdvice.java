@@ -15,26 +15,40 @@
  */
 package org.activiti.cloud.common.messaging.outbox;
 
+import java.time.Duration;
+import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.springframework.integration.support.locks.LockRegistry;
 
 public class PollLockAdvice implements MethodInterceptor {
 
-    private final LockRegistry lockRegistry;
+    private final LockRegistry<? extends Lock> lockRegistry;
     private final String lockKey;
+    private Duration timeout = Duration.ofSeconds(1);
 
-    public PollLockAdvice(LockRegistry lockRegistry, String lockKey) {
+    public PollLockAdvice(LockRegistry<? extends Lock> lockRegistry, String lockKey) {
         this.lockRegistry = lockRegistry;
         this.lockKey = lockKey;
     }
 
+    public PollLockAdvice withTimeout(Duration timeout) {
+        this.timeout = timeout;
+
+        return this;
+    }
+
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
-        if ("call".equals(invocation.getMethod().getName())) {
+        if (
+            invocation.getMethod().getDeclaringClass() == Callable.class &&
+            "call".equals(invocation.getMethod().getName())
+        ) {
             final var lock = lockRegistry.obtain(lockKey);
             // Attempt to get the lock without blocking indefinitely
-            if (lock.tryLock()) {
+            if (lock.tryLock(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 try {
                     return invocation.proceed(); // Executes the poll task
                 } finally {

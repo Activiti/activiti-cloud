@@ -25,7 +25,6 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import org.jspecify.annotations.NonNull;
-import org.springframework.amqp.support.AmqpHeaders;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
@@ -52,8 +51,6 @@ public class OutboxChannelInterceptor implements ChannelInterceptor, MessageHand
 
         return this;
     }
-
-    AmqpHeaders d;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {

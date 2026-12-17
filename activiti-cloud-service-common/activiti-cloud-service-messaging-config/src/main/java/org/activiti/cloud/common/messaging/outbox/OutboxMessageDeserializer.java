@@ -34,13 +34,13 @@ class OutboxMessageDeserializer implements Deserializer<Object> {
     public Object deserialize(InputStream inputStream) throws IOException {
         Assert.notNull(inputStream, "InputStream cannot be null");
 
-        try {
-            // Read all available bytes from the stream representing the framed message
-            byte[] allBytes = inputStream.readAllBytes();
-            if (allBytes.length == 0) {
-                throw new IOException("Expected a non empty byte[] array");
-            }
+        // Read all available bytes from the stream representing the framed message
+        byte[] allBytes = inputStream.readAllBytes();
+        if (allBytes.length == 0) {
+            throw new IOException("Expected a non empty byte[] array");
+        }
 
+        try {
             // Reconstruct the Message object (payload automatically resolves back into a raw byte[])
             return this.mapper.toMessage(allBytes);
         } catch (Exception e) {

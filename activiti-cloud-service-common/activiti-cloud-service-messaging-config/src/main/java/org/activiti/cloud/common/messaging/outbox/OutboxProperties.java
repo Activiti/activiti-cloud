@@ -66,6 +66,9 @@ public class OutboxProperties {
     @NotNull
     private Duration pollerIdlePeriod = Duration.ofMillis(100);
 
+    @NotNull
+    private Duration pollerLockTimeout = Duration.ofSeconds(1);
+
     /**
      * Transient headers stripped before persistence.
      */
@@ -91,6 +94,24 @@ public class OutboxProperties {
      */
     @NotNull
     private Integer circuitBreakerThreshold = 3;
+
+    /**
+     * Configure outbox json mapper trusted Java packages. Default are "tools.jackson.databind.node", "java.math", "java.time".
+     */
+    @NotNull
+    private String[] jsonTrustedPackages = { "tools.jackson.databind.node", "java.math", "java.time" };
+
+    /**
+     * Configure store message header patterns. Default is "*".
+     */
+    @NotNull
+    private String[] storeMessageHeaderPatterns = { "*" };
+
+    /**
+     * Configure store region key. Default is "default_outbox".
+     */
+    @NotNull
+    private String storeRegion = "default_outbox";
 
     /**
      * Poller cycle receive timeout.  Default is 1000ms
@@ -186,6 +207,38 @@ public class OutboxProperties {
         this.pollerReceiveTimeout = pollerReceiveTimeout;
     }
 
+    public String[] getJsonTrustedPackages() {
+        return jsonTrustedPackages;
+    }
+
+    public void setJsonTrustedPackages(String[] jsonTrustedPackages) {
+        this.jsonTrustedPackages = jsonTrustedPackages;
+    }
+
+    public String[] getStoreMessageHeaderPatterns() {
+        return storeMessageHeaderPatterns;
+    }
+
+    public void setStoreMessageHeaderPatterns(String[] storeMessageHeaderPatterns) {
+        this.storeMessageHeaderPatterns = storeMessageHeaderPatterns;
+    }
+
+    public String getStoreRegion() {
+        return storeRegion;
+    }
+
+    public void setStoreRegion(String storeRegion) {
+        this.storeRegion = storeRegion;
+    }
+
+    public Duration getPollerLockTimeout() {
+        return pollerLockTimeout;
+    }
+
+    public void setPollerLockTimeout(Duration pollerLockTimeout) {
+        this.pollerLockTimeout = pollerLockTimeout;
+    }
+
     @Override
     public String toString() {
         final StringBuffer sb = new StringBuffer("OutboxProperties{");
@@ -195,12 +248,20 @@ public class OutboxProperties {
         sb.append(", reconcilePeriod=").append(reconcilePeriod);
         sb.append(", pollerActivePeriod=").append(pollerActivePeriod);
         sb.append(", pollerIdlePeriod=").append(pollerIdlePeriod);
+        sb.append(", pollerLockTimeout=").append(pollerLockTimeout);
         sb.append(", headersToRemove=").append(
             headersToRemove == null ? "null" : Arrays.asList(headersToRemove).toString()
         );
         sb.append(", retryableExceptions=").append(retryableExceptions);
         sb.append(", circuitBreakerOpenPeriod=").append(circuitBreakerOpenPeriod);
         sb.append(", circuitBreakerThreshold=").append(circuitBreakerThreshold);
+        sb.append(", jsonTrustedPackages=").append(
+            jsonTrustedPackages == null ? "null" : Arrays.asList(jsonTrustedPackages).toString()
+        );
+        sb.append(", storeMessageHeaderPatterns=").append(
+            storeMessageHeaderPatterns == null ? "null" : Arrays.asList(storeMessageHeaderPatterns).toString()
+        );
+        sb.append(", storeRegion='").append(storeRegion).append('\'');
         sb.append(", pollerReceiveTimeout=").append(pollerReceiveTimeout);
         sb.append('}');
         return sb.toString();

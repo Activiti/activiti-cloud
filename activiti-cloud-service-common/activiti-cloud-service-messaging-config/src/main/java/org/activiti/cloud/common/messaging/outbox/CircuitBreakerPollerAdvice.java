@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.common.messaging.outbox;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -42,10 +43,16 @@ public class CircuitBreakerPollerAdvice implements MethodInterceptor {
     private final AtomicReference<State> state = new AtomicReference<>(State.CLOSED);
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
     private final AtomicLong openedAtMillis = new AtomicLong(0);
+    private final Clock clock;
 
     public CircuitBreakerPollerAdvice(int failureThreshold, Duration openDuration) {
+        this(failureThreshold, openDuration, Clock.systemUTC());
+    }
+
+    public CircuitBreakerPollerAdvice(int failureThreshold, Duration openDuration, Clock clock) {
         this.failureThreshold = failureThreshold;
         this.openDurationMillis = openDuration.toMillis();
+        this.clock = clock;
     }
 
     @Nullable
@@ -74,7 +81,7 @@ public class CircuitBreakerPollerAdvice implements MethodInterceptor {
             return true; // Proceed with receive
         }
         if (current == State.OPEN) {
-            if (System.currentTimeMillis() - openedAtMillis.get() >= openDurationMillis) {
+            if (clock.millis() - openedAtMillis.get() >= openDurationMillis) {
                 // Transition to HALF_OPEN and allow a single probe message to be received
                 return state.compareAndSet(State.OPEN, State.HALF_OPEN);
             }
@@ -86,10 +93,9 @@ public class CircuitBreakerPollerAdvice implements MethodInterceptor {
 
     @SuppressWarnings("java:S1452")
     protected Message<?> afterReceive(Message<?> result) {
-        // If the outbox table was empty during a HALF_OPEN probe, reset back to HALF_OPEN or CLOSED
+        // If the outbox table was empty during a HALF_OPEN probe, reset back to CLOSED
         if (result == null && state.get() == State.HALF_OPEN) {
-            state.set(State.CLOSED);
-            consecutiveFailures.set(0);
+            closeAndResetCircuit();
         }
         return result;
     }
@@ -101,7 +107,7 @@ public class CircuitBreakerPollerAdvice implements MethodInterceptor {
 
     private void openCircuitIfThresholdReached() {
         if (state.get() == State.HALF_OPEN || consecutiveFailures.incrementAndGet() >= failureThreshold) {
-            openedAtMillis.set(System.currentTimeMillis());
+            openedAtMillis.set(clock.millis());
             state.set(State.OPEN);
         }
     }

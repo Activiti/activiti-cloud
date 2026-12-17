@@ -62,9 +62,7 @@ class OutboxMessageDeserializerTest {
 
         assertThatThrownBy(() -> deserializer.deserialize(emptyStream))
             .isInstanceOf(IOException.class)
-            .hasMessage("Failed to deserialize Message via EmbeddedHeadersJsonMessageMapper")
-            .hasRootCauseInstanceOf(IOException.class)
-            .hasRootCauseMessage("Expected a non empty byte[] array");
+            .hasMessage("Expected a non empty byte[] array");
     }
 
     @Test
@@ -104,7 +102,7 @@ class OutboxMessageDeserializerTest {
     }
 
     @Test
-    void deserialize_whenInputStreamFailsOnRead_wrapsStreamExceptionInIOException() {
+    void deserialize_whenInputStreamFailsOnRead_throwsIOException() {
         IOException readFailure = new IOException("Simulated stream read error");
         InputStream failingStream = new InputStream() {
             @Override
@@ -115,7 +113,6 @@ class OutboxMessageDeserializerTest {
 
         assertThatThrownBy(() -> deserializer.deserialize(failingStream))
             .isInstanceOf(IOException.class)
-            .hasMessage("Failed to deserialize Message via EmbeddedHeadersJsonMessageMapper")
-            .hasCause(readFailure);
+            .hasMessage("Simulated stream read error");
     }
 }

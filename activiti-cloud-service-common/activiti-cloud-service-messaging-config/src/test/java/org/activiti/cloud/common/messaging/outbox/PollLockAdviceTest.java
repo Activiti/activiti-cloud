@@ -25,6 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -48,7 +49,6 @@ import org.springframework.integration.support.locks.LockRegistry;
 class PollLockAdviceTest {
 
     private static final String LOCK_KEY = "test-poll-lock";
-
     private LockRegistry<Lock> lockRegistry;
     private PollLockAdvice advice;
 
@@ -58,7 +58,7 @@ class PollLockAdviceTest {
     @BeforeEach
     void setUp() {
         lockRegistry = new DefaultLockRegistry();
-        advice = new PollLockAdvice(lockRegistry, LOCK_KEY);
+        advice = new PollLockAdvice(lockRegistry, LOCK_KEY).withTimeout(Duration.ofMillis(100));
     }
 
     @ParameterizedTest(name = "{0}")

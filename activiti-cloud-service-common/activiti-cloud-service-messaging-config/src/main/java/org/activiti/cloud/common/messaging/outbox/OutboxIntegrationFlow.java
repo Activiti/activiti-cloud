@@ -68,6 +68,10 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
         this.taskScheduler = new OutboxTaskScheduler(partitionKey);
     }
 
+    public String endpointId() {
+        return partitionKey.concat(OUTBOX_ROLE);
+    }
+
     @Override
     protected @NonNull IntegrationFlowDefinition<?> buildFlow() {
         // 1. Isolate the messages by using the partition key for queue messages group
@@ -77,7 +81,7 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
         return IntegrationFlow.from(queueChannel)
             .bridge(endpoint ->
                 endpoint
-                    .id(partitionKey.concat(OUTBOX_ROLE))
+                    .id(endpointId())
                     .role(OUTBOX_ROLE)
                     .autoStartup(false)
                     .taskScheduler(taskScheduler)
@@ -103,7 +107,7 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
     }
 
     private PollLockAdvice pollLockAdvice(String partitionKey) {
-        return new PollLockAdvice(lockRegistry, partitionKey);
+        return new PollLockAdvice(lockRegistry, partitionKey).withTimeout(outboxProperties.getPollerLockTimeout());
     }
 
     public CircuitBreakerPollerAdvice pollCircuitBreakerAdvice() {

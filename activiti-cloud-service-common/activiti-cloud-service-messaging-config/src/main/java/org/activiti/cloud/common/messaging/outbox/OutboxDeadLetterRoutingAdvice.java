@@ -28,6 +28,9 @@ import org.springframework.util.ExceptionTypeFilter;
 
 public class OutboxDeadLetterRoutingAdvice extends AbstractRequestHandlerAdvice implements Ordered {
 
+    public static final String X_ERROR_MESSAGE = "x-error-message";
+    public static final String X_ERROR_CLASS = "x-error-class";
+
     private final ExceptionTypeFilter outboxExceptionsTypeFilter;
     private final MessageChannel deadLetterChannel;
 
@@ -48,23 +51,23 @@ public class OutboxDeadLetterRoutingAdvice extends AbstractRequestHandlerAdvice 
         try {
             return callback.execute();
         } catch (Exception exception) {
-            Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(exception);
-
             if (isRetryable(exception)) {
                 // Rethrow to trigger transactional poller rollback (row remains in INT_CHANNEL_MESSAGE)
                 throw exception;
             }
 
+            Throwable rootCause = NestedExceptionUtils.getMostSpecificCause(exception);
+
             // Poison pill (e.g., SerializationException, 400 Bad Request, ClassCastException):
             // Forward to DLQ with error metadata, then swallow exception so poller TX commits & deletes row.
             Message<?> dlqMessage = MessageBuilder.fromMessage(message)
                 .setHeader(
-                    "x-error-message",
+                    X_ERROR_MESSAGE,
                     Optional.ofNullable(rootCause.getMessage())
                         .or(() -> Optional.ofNullable(exception.getCause()).map(Throwable::getMessage))
                         .orElse(null)
                 )
-                .setHeader("x-error-class", rootCause.getClass().getName())
+                .setHeader(X_ERROR_CLASS, rootCause.getClass().getName())
                 .build();
 
             deadLetterChannel.send(dlqMessage);
@@ -73,9 +76,6 @@ public class OutboxDeadLetterRoutingAdvice extends AbstractRequestHandlerAdvice 
     }
 
     private boolean isRetryable(Throwable throwable) {
-        if (throwable == null) {
-            return false;
-        }
         return outboxExceptionsTypeFilter.match(throwable, true);
     }
 

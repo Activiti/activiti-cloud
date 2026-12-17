@@ -23,7 +23,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.integration.channel.QueueChannel;
-import org.springframework.integration.dsl.IntegrationFlow;
 import org.springframework.integration.dsl.MessageChannels;
 import org.springframework.integration.dsl.context.IntegrationFlowContext;
 import org.springframework.integration.dsl.context.IntegrationFlowContext.IntegrationFlowRegistration;
@@ -77,7 +76,7 @@ public class OutboxChannelInterceptorFactory
                 .autoStartup(false)
                 .register();
 
-            flowRegistrationsMap.put(partitionKey.concat(OUTBOX_ROLE), outboxIntegrationFlowRegistration);
+            flowRegistrationsMap.put(outboxIntegrationFlow.endpointId(), outboxIntegrationFlowRegistration);
 
             return new OutboxChannelInterceptor(queueChannel, destinationProvider).withHeadersToRemove(
                 outboxProperties.getHeadersToRemove()
@@ -93,7 +92,7 @@ public class OutboxChannelInterceptorFactory
         ).getObject();
     }
 
-    private IntegrationFlow outboxIntegrationFlow(String partitionKey, QueueChannel queueChannel) {
+    private OutboxIntegrationFlow outboxIntegrationFlow(String partitionKey, QueueChannel queueChannel) {
         return outboxIntegrationFlowFactory.apply(partitionKey, queueChannel);
     }
 
@@ -115,5 +114,9 @@ public class OutboxChannelInterceptorFactory
     @Override
     public boolean isRunning() {
         return running.get();
+    }
+
+    public static String endpointId(String partitionKey) {
+        return partitionKey.concat(OUTBOX_ROLE);
     }
 }

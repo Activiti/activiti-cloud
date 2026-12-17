@@ -32,7 +32,6 @@ import javax.sql.DataSource;
 import org.activiti.cloud.common.messaging.config.FunctionAnnotationService;
 import org.activiti.cloud.common.messaging.config.OutputBindingConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -96,11 +95,7 @@ public class OutboxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    Supplier<JsonMapper> outboxJsonObjectMapperProvider(
-        @Value(
-            "${activiti.cloud.messaging.outbox.json.trusted-packages:tools.jackson.databind.node,java.math,java.time}"
-        ) String[] trustedPackages
-    ) {
+    Supplier<JsonMapper> outboxJsonObjectMapperProvider(OutboxProperties outboxProperties) {
         final var genericMessageDeserializer = new GenericMessageJsonDeserializer();
         final var mutableMessageDeserializer = new MutableMessageJsonDeserializer();
         final var errorMessageDeserializer = new ErrorMessageJsonDeserializer();
@@ -118,7 +113,7 @@ public class OutboxAutoConfiguration {
             .allowIfSubTypeIsArray()
             .allowSubTypesWithExplicitDeserializer();
 
-        Stream.concat(DEFAULT_TRUSTED_PACKAGES.stream(), Stream.of(trustedPackages)).forEach(
+        Stream.concat(DEFAULT_TRUSTED_PACKAGES.stream(), Stream.of(outboxProperties.getJsonTrustedPackages())).forEach(
             basicPolymorphicTypeValidator::allowIfSubType
         );
 
@@ -144,9 +139,12 @@ public class OutboxAutoConfiguration {
     @ConditionalOnMissingBean
     EmbeddedHeadersJsonMessageMapper embeddedHeadersJsonMessageMapper(
         Supplier<JsonMapper> outboxJsonObjectMapperProvider,
-        @Value("${activiti.cloud.messaging.outbox.store.message-header-patterns:*}") String[] headerPatterns
+        OutboxProperties outboxProperties
     ) {
-        return new EmbeddedHeadersJsonMessageMapper(outboxJsonObjectMapperProvider.get(), headerPatterns);
+        return new EmbeddedHeadersJsonMessageMapper(
+            outboxJsonObjectMapperProvider.get(),
+            outboxProperties.getStoreMessageHeaderPatterns()
+        );
     }
 
     @Bean
@@ -281,9 +279,7 @@ public class OutboxAutoConfiguration {
         ChannelMessageStorePreparedStatementSetter channelMessageStorePreparedStatementSetter,
         MessageRowMapper messageRowMapper,
         ChannelMessageStoreQueryProvider channelMessageStoreQueryProvider,
-        @Value(
-            "${activiti.cloud.messaging.outbox.store.region:${spring.application.name:default}_outbox}"
-        ) String region
+        OutboxProperties outboxProperties
     ) {
         final var messageStore = new JdbcChannelMessageStore(dataSource);
 
@@ -292,7 +288,7 @@ public class OutboxAutoConfiguration {
         messageStore.setCheckDatabaseOnStart(true);
         messageStore.setPreparedStatementSetter(channelMessageStorePreparedStatementSetter);
         messageStore.setMessageRowMapper(messageRowMapper);
-        messageStore.setRegion(region);
+        messageStore.setRegion(outboxProperties.getStoreRegion());
 
         return messageStore;
     }
@@ -378,14 +374,9 @@ public class OutboxAutoConfiguration {
     @Bean
     @OutboxMetadataStore
     @ConditionalOnMissingBean(annotation = OutboxMetadataStore.class)
-    public JdbcMetadataStore outboxMetadataStore(
-        DataSource dataSource,
-        @Value(
-            "${activiti.cloud.messaging.outbox.metadata.region:${spring.application.name:default}_outbox}}"
-        ) String region
-    ) {
+    public JdbcMetadataStore outboxMetadataStore(DataSource dataSource, OutboxProperties outboxProperties) {
         JdbcMetadataStore metadataStore = new JdbcMetadataStore(dataSource);
-        metadataStore.setRegion(region);
+        metadataStore.setRegion(outboxProperties.getStoreRegion());
 
         return metadataStore;
     }
@@ -396,13 +387,11 @@ public class OutboxAutoConfiguration {
     public LockRepository outboxLockRepository(
         DataSource dataSource,
         PlatformTransactionManager transactionManager,
-        @Value(
-            "${activiti.cloud.messaging.outbox.lock.region:${spring.application.name:default}_outbox}}"
-        ) String region
+        OutboxProperties outboxProperties
     ) {
         final var lockRepository = new DefaultLockRepository(dataSource);
 
-        lockRepository.setRegion(region);
+        lockRepository.setRegion(outboxProperties.getStoreRegion());
         lockRepository.setTransactionManager(transactionManager);
         lockRepository.setCheckDatabaseOnStart(true);
 

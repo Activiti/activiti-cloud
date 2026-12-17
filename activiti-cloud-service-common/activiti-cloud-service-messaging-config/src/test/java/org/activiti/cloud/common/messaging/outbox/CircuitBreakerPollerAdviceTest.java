@@ -20,17 +20,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Method;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.aopalliance.intercept.MethodInvocation;
-import org.awaitility.Awaitility;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.GenericMessage;
 
 class CircuitBreakerPollerAdviceTest {
+
+    private final MutableClock clock = new MutableClock();
 
     @Test
     void closedState_allowsExecutionAndReturnsMessage() throws Throwable {
@@ -97,13 +102,13 @@ class CircuitBreakerPollerAdviceTest {
 
     @Test
     void afterOpenDuration_transitionsToHalfOpenAndClosesOnProbeSuccess() throws Throwable {
-        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50));
+        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50), clock);
         var boom = new RuntimeException("db down");
 
         // Trip circuit to OPEN
         assertThatThrownBy(() -> advice.invoke(StubMethodInvocation.throwing(boom))).isSameAs(boom);
 
-        sleep(Duration.ofMillis(70));
+        clock.advance(Duration.ofMillis(70));
 
         // First call after openDuration acts as HALF_OPEN probe and closes the circuit
         var probeMsg = new GenericMessage<>("recovered");
@@ -116,12 +121,12 @@ class CircuitBreakerPollerAdviceTest {
 
     @Test
     void halfOpenProbeReturningNull_closesCircuit() throws Throwable {
-        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50));
+        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50), clock);
         var boom = new RuntimeException("db down");
 
         assertThatThrownBy(() -> advice.invoke(StubMethodInvocation.throwing(boom))).isSameAs(boom);
 
-        sleep(Duration.ofMillis(70));
+        clock.advance(Duration.ofMillis(70));
 
         // Empty poll (null result) during HALF_OPEN probe resets circuit to CLOSED
         var emptyProbe = StubMethodInvocation.returning(null);
@@ -135,7 +140,7 @@ class CircuitBreakerPollerAdviceTest {
 
     @Test
     void halfOpenProbeFailure_reopensCircuitImmediately() throws Throwable {
-        var advice = new CircuitBreakerPollerAdvice(3, Duration.ofMillis(50));
+        var advice = new CircuitBreakerPollerAdvice(3, Duration.ofMillis(50), clock);
         var boom = new RuntimeException("db down");
 
         // Trip circuit with 3 failures
@@ -143,7 +148,7 @@ class CircuitBreakerPollerAdviceTest {
             assertThatThrownBy(() -> advice.invoke(StubMethodInvocation.throwing(boom))).isSameAs(boom);
         }
 
-        sleep(Duration.ofMillis(70));
+        clock.advance(Duration.ofMillis(70));
 
         // Single failure during HALF_OPEN immediately trips back to OPEN
         assertThatThrownBy(() -> advice.invoke(StubMethodInvocation.throwing(boom))).isSameAs(boom);
@@ -155,13 +160,13 @@ class CircuitBreakerPollerAdviceTest {
 
     @Test
     void concurrentPollWhileHalfOpen_isBlockedUntilProbeFinishes() throws Throwable {
-        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50));
+        var advice = new CircuitBreakerPollerAdvice(1, Duration.ofMillis(50), clock);
         var boom = new RuntimeException("db down");
         var inFlightProbeMessage = new GenericMessage<>("probe-result");
 
         assertThatThrownBy(() -> advice.invoke(StubMethodInvocation.throwing(boom))).isSameAs(boom);
 
-        sleep(Duration.ofMillis(70));
+        clock.advance(Duration.ofMillis(70));
 
         // Simulate an in-flight probe inside proceed() attempting a concurrent call
         var concurrentCallBlocked = new AtomicBoolean(false);
@@ -238,10 +243,27 @@ class CircuitBreakerPollerAdviceTest {
         }
     }
 
-    private void sleep(Duration duration) {
-        Awaitility.await()
-            .pollInSameThread()
-            .pollDelay(duration)
-            .until(() -> true);
+    private static final class MutableClock extends Clock {
+
+        private Instant now = Instant.EPOCH;
+
+        void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
     }
 }

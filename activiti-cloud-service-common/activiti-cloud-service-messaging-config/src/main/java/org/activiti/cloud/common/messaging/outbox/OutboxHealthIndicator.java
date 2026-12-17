@@ -31,7 +31,6 @@ public class OutboxHealthIndicator implements HealthIndicator {
 
     private Map<String, Object> storeDetails = Map.of();
 
-    // Inject your specific queue channel bean
     public OutboxHealthIndicator(
         JdbcChannelMessageStore jdbcChannelMessageStore,
         OutboxLifecycleController outboxLifecycleController

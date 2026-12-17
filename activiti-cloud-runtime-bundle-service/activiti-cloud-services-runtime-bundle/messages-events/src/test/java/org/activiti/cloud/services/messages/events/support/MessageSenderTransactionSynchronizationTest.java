@@ -77,7 +77,7 @@ class MessageSenderTransactionSynchronizationTest {
             ),
             Arguments.of("sends message successfully when readOnly is true", true, (ChannelBehavior) () -> true, null),
             Arguments.of(
-                "throws MessageDispatchingException with failed message when channel.send returns false",
+                "throws MessageDeliveryException with failed message when channel.send returns false",
                 false,
                 (ChannelBehavior) () -> false,
                 MessageDeliveryException.class

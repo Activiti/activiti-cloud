@@ -109,7 +109,7 @@ class OutboxAutoConfigurationIT {
 
     @BeforeEach
     void setUp() {
-        outboxChannelMessageStore.removeMessageGroup("outboxErrorMessages");
+        outboxChannelMessageStore.removeMessageGroup("outboxDeadLetterQueue");
     }
 
     @TestConfiguration
@@ -148,6 +148,14 @@ class OutboxAutoConfigurationIT {
             "sourceData",
             "amqp_*",
             "kafka_*"
+        );
+        assertThat(outboxProperties.getPollerLockTimeout()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(outboxProperties.getStoreRegion()).isEqualTo("bar_outbox");
+        assertThat(outboxProperties.getStoreMessageHeaderPatterns()).containsOnly("*");
+        assertThat(outboxProperties.getJsonTrustedPackages()).containsOnly(
+            "tools.jackson.databind.node",
+            "java.math",
+            "java.time"
         );
     }
 
@@ -198,7 +206,7 @@ class OutboxAutoConfigurationIT {
         );
 
         List<Advice> adviceChain = (List<Advice>) accessor.getPropertyValue("adviceChain");
-        assertThat(adviceChain).isNotNull().hasSize(4);
+        assertThat(adviceChain).hasSize(4);
 
         assertThat(adviceChain.get(0)).isInstanceOf(CircuitBreakerPollerAdvice.class);
         assertThat(adviceChain.get(1)).isInstanceOf(PollLockAdvice.class);

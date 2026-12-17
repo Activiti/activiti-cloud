@@ -16,6 +16,8 @@
 
 package org.activiti.cloud.common.messaging.outbox;
 
+import static org.activiti.cloud.common.messaging.outbox.OutboxDeadLetterRoutingAdvice.X_ERROR_CLASS;
+import static org.activiti.cloud.common.messaging.outbox.OutboxDeadLetterRoutingAdvice.X_ERROR_MESSAGE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -124,12 +126,12 @@ class OutboxDeadLetterRoutingAdviceTest {
         assertThat(dlqMessage.getPayload()).isEqualTo("bad-payload");
         assertThat(dlqMessage.getHeaders())
             .containsEntry("correlation-id", "abc-123")
-            .containsEntry("x-error-class", expectedErrorClass.getName());
+            .containsEntry(X_ERROR_CLASS, expectedErrorClass.getName());
 
         if (expectedErrorMessage != null) {
-            assertThat(dlqMessage.getHeaders()).containsEntry("x-error-message", expectedErrorMessage);
+            assertThat(dlqMessage.getHeaders()).containsEntry(X_ERROR_MESSAGE, expectedErrorMessage);
         } else {
-            assertThat(dlqMessage.getHeaders()).doesNotContainKey("x-error-message");
+            assertThat(dlqMessage.getHeaders()).doesNotContainKey(X_ERROR_MESSAGE);
         }
     }
 

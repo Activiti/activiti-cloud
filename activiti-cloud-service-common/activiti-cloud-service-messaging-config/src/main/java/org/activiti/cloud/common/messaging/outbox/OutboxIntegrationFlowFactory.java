@@ -21,12 +21,11 @@ import java.util.function.BiFunction;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.integration.channel.QueueChannel;
-import org.springframework.integration.dsl.IntegrationFlow;
 import org.springframework.integration.handler.advice.AbstractRequestHandlerAdvice;
 import org.springframework.integration.support.locks.LockRegistry;
 import org.springframework.transaction.PlatformTransactionManager;
 
-public class OutboxIntegrationFlowFactory implements BiFunction<String, QueueChannel, IntegrationFlow> {
+public class OutboxIntegrationFlowFactory implements BiFunction<String, QueueChannel, OutboxIntegrationFlow> {
 
     private final OutboxProperties outboxProperties;
     private final PlatformTransactionManager transactionManager;
@@ -49,7 +48,7 @@ public class OutboxIntegrationFlowFactory implements BiFunction<String, QueueCha
     }
 
     @Override
-    public IntegrationFlow apply(String partitionKey, QueueChannel queueChannel) {
+    public OutboxIntegrationFlow apply(String partitionKey, QueueChannel queueChannel) {
         return new OutboxIntegrationFlow(
             partitionKey,
             queueChannel,

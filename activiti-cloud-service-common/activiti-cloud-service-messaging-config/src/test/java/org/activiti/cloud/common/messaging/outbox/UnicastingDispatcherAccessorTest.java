@@ -49,7 +49,7 @@ class UnicastingDispatcherAccessorTest {
     }
 
     @Test
-    void shouldThrowNullPointerExceptionWhenDispatcherIsNull() {
+    void shouldThrowIllegalArgumentExceptionWhenDispatcherIsNull() {
         assertThatThrownBy(() -> UnicastingDispatcherAccessor.getHandlers(null)).isInstanceOf(
             IllegalArgumentException.class
         );
