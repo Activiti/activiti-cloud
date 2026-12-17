@@ -62,7 +62,10 @@ public class TaskAssignedEventHandler implements QueryEventHandler {
         entityManager.persist(new TaskAssignmentEventReceiptEntity(event.getId(), eventTask.getId()));
         String previousAssignee = queryTaskEntity.getAssignee();
         Optional<TaskAssignmentHistoryEntity> pairedHistory = completePendingReassignment(taskAssignedEvent, assignee);
-        if (pairedHistory.isEmpty() && !Objects.equals(previousAssignee, assignee)) {
+        boolean reassignmentClaim =
+            ASSIGNED.equals(taskAssignedEvent.getAssignmentAction()) &&
+            StringUtils.hasLength(taskAssignedEvent.getReassignmentId());
+        if (pairedHistory.isEmpty() && (!Objects.equals(previousAssignee, assignee) || reassignmentClaim)) {
             recordHistory(taskAssignedEvent, previousAssignee, assignee);
         }
         if (pairedHistory.isPresent() && !StringUtils.hasLength(assignee)) {
