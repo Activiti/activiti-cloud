@@ -137,6 +137,24 @@ class TaskAssignedEventHandlerTest {
     }
 
     @Test
+    void handleShouldPersistUnchangedAssignmentWhenItIsAReassignmentClaim() {
+        givenExistingTask(Task.TaskStatus.ASSIGNED, "same");
+        givenLatestHistory();
+        CloudTaskAssignedEventImpl claim = taskAssignedEvent("same");
+        claim.setAssignmentAction("ASSIGNED");
+        claim.setReassignmentId("reassignment-id");
+
+        handler.handle(claim);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        assertThat(captor.getValue())
+            .returns("same", TaskAssignmentHistoryEntity::getPreviousAssignee)
+            .returns("same", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns("reassignment-id", TaskAssignmentHistoryEntity::getReassignmentId);
+    }
+
+    @Test
     void handleShouldIgnoreAnAlreadyRecordedEventWithoutRevertingTheTask() {
         CloudTaskAssignedEventImpl event = taskAssignedEvent("old");
         when(entityManager.find(TaskAssignmentEventReceiptEntity.class, event.getId())).thenReturn(
@@ -330,6 +348,38 @@ class TaskAssignedEventHandlerTest {
             .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
         assertThat(queryTaskEntity)
             .returns("new", TaskEntity::getAssignee)
+            .returns(Task.TaskStatus.ASSIGNED, TaskEntity::getStatus);
+    }
+
+    @Test
+    void handleShouldPreserveTheAssigneeWhenAReassignmentToTheCurrentAssigneeArrivesOutOfOrder() {
+        TaskEntity queryTaskEntity = givenExistingTask(Task.TaskStatus.ASSIGNED, "same");
+        TypedQuery<TaskAssignmentHistoryEntity> query = givenLatestHistory();
+        CloudTaskAssignedEventImpl claim = taskAssignedEvent("same");
+        claim.setActor("admin");
+        claim.setAssignmentAction("ASSIGNED");
+        claim.setReassignmentId("reassignment-id");
+
+        handler.handle(claim);
+
+        ArgumentCaptor<TaskAssignmentHistoryEntity> captor = ArgumentCaptor.forClass(TaskAssignmentHistoryEntity.class);
+        verify(entityManager).persist(captor.capture());
+        TaskAssignmentHistoryEntity history = captor.getValue();
+        when(query.getResultStream()).thenAnswer(invocation -> Stream.of(history));
+        CloudTaskAssignedEventImpl release = taskAssignedEvent(null);
+        release.setActor("admin");
+        release.setAssignmentAction("ASSIGNED");
+        release.setReassignmentId("reassignment-id");
+
+        handler.handle(release);
+
+        assertThat(history)
+            .returns("same", TaskAssignmentHistoryEntity::getPreviousAssignee)
+            .returns("same", TaskAssignmentHistoryEntity::getNewAssignee)
+            .returns("ASSIGNED", TaskAssignmentHistoryEntity::getAction)
+            .returns(null, TaskAssignmentHistoryEntity::getReassignmentId);
+        assertThat(queryTaskEntity)
+            .returns("same", TaskEntity::getAssignee)
             .returns(Task.TaskStatus.ASSIGNED, TaskEntity::getStatus);
     }
 
