@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.starter.tests;
 
+import static org.activiti.api.process.model.ProcessInstance.ProcessInstanceStatus.CANCELLED;
 import static org.activiti.api.process.model.ProcessInstance.ProcessInstanceStatus.RUNNING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -29,6 +30,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.activiti.api.process.model.ProcessInstance;
 import org.activiti.api.process.model.ProcessInstance.ProcessInstanceStatus;
@@ -386,6 +388,44 @@ public class QueryProcessInstancesEntityIT {
             assertThat(taskCandidateGroupRepository.findAll()).isEmpty();
             assertThat(taskCandidateUserRepository.findAll()).isEmpty();
         });
+    }
+
+    @Test
+    void should_setParentAndCalledChildToCancelled_when_processCancelledEventsReceivedForBoth() {
+        //given: a running parent and a running called child
+        ProcessInstanceImpl parent = processInstanceBuilder.aRunningProcessInstance("parent");
+
+        ProcessInstanceImpl child = new ProcessInstanceImpl();
+        child.setId(UUID.randomUUID().toString());
+        child.setName("child");
+        child.setInitiator("testuser");
+        child.setProcessDefinitionKey("my-child-proc");
+        child.setProcessDefinitionId(UUID.randomUUID().toString());
+        child.setParentId(parent.getId());
+        child.setRootProcessInstanceId(parent.getRootProcessInstanceId());
+        eventsAggregator.addEvents(new CloudProcessCreatedEventImpl(child), new CloudProcessStartedEventImpl(child));
+
+        eventsAggregator.sendAll();
+
+        await().untilAsserted(() ->
+            assertThat(processInstanceRepository.findAllById(List.of(parent.getId(), child.getId())))
+                .extracting(ProcessInstanceEntity::getId, ProcessInstanceEntity::getStatus)
+                .containsExactlyInAnyOrder(tuple(parent.getId(), RUNNING), tuple(child.getId(), RUNNING))
+        );
+
+        //when: the parent's terminate end event cancels the parent and the called child
+        eventsAggregator.addEvents(
+            new CloudProcessCancelledEventImpl(parent),
+            new CloudProcessCancelledEventImpl(child)
+        );
+        eventsAggregator.sendAll();
+
+        //then
+        await().untilAsserted(() ->
+            assertThat(processInstanceRepository.findAllById(List.of(parent.getId(), child.getId())))
+                .extracting(ProcessInstanceEntity::getId, ProcessInstanceEntity::getStatus)
+                .containsExactlyInAnyOrder(tuple(parent.getId(), CANCELLED), tuple(child.getId(), CANCELLED))
+        );
     }
 
     @Test
