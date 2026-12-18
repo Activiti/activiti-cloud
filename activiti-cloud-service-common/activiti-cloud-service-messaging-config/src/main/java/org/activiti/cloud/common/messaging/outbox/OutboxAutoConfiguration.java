@@ -19,7 +19,6 @@ import static org.springframework.beans.factory.config.BeanDefinition.ROLE_INFRA
 import static org.springframework.integration.support.json.JacksonMessagingUtils.DEFAULT_TRUSTED_PACKAGES;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import java.sql.DatabaseMetaData;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -73,7 +72,6 @@ import org.springframework.integration.support.json.MimeTypeJsonSerializer;
 import org.springframework.integration.support.json.MutableMessageJsonDeserializer;
 import org.springframework.integration.support.locks.DistributedLock;
 import org.springframework.integration.support.locks.LockRegistry;
-import org.springframework.jdbc.support.JdbcUtils;
 import org.springframework.jdbc.support.MetaDataAccessException;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.ErrorMessage;
@@ -295,20 +293,21 @@ public class OutboxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ChannelMessageStoreQueryProvider channelMessageStoreQueryProvider(
-        DataSource dataSource
-    ) throws MetaDataAccessException {
-        final var databaseName = JdbcUtils.extractDatabaseMetaData(
-            dataSource,
-            DatabaseMetaData::getDatabaseProductName
-        );
-
+    ChannelMessageStoreQueryProvider channelMessageStoreQueryProvider(Supplier<String> jdbcDatabaseVendorNameProvider) {
+        final var databaseName = jdbcDatabaseVendorNameProvider.get();
         return switch (databaseName.toLowerCase()) {
             case "postgresql" -> new PostgresChannelMessageStoreQueryProvider();
             case "h2" -> new H2ChannelMessageStoreQueryProvider();
             case "oracle" -> new OracleChannelMessageStoreQueryProvider();
             default -> throw new IllegalArgumentException("Unsupported database type: " + databaseName);
         };
+    }
+
+    @Bean
+    JdbcDatabaseVendorNameProvider jdbcDatabaseVendorNameProvider(
+        DataSource dataSource
+    ) throws MetaDataAccessException {
+        return new JdbcDatabaseVendorNameProvider(dataSource);
     }
 
     @Bean
@@ -387,7 +386,8 @@ public class OutboxAutoConfiguration {
     public LockRepository outboxLockRepository(
         DataSource dataSource,
         PlatformTransactionManager transactionManager,
-        OutboxProperties outboxProperties
+        OutboxProperties outboxProperties,
+        JdbcDatabaseVendorNameProvider jdbcDatabaseVendorNameProvider
     ) {
         final var lockRepository = new DefaultLockRepository(dataSource);
 
@@ -395,13 +395,24 @@ public class OutboxAutoConfiguration {
         lockRepository.setTransactionManager(transactionManager);
         lockRepository.setCheckDatabaseOnStart(true);
 
+        if ("postgresql".equalsIgnoreCase(jdbcDatabaseVendorNameProvider.get())) {
+            lockRepository.setInsertQuery(lockRepository.getInsertQuery().concat(" ON CONFLICT DO NOTHING"));
+        }
+
         return lockRepository;
     }
 
     @Bean
     @OutboxLockRegistry
     @ConditionalOnMissingBean(annotation = OutboxLockRegistry.class)
-    LockRegistry<DistributedLock> outboxLockRegistry(@OutboxLockRepository LockRepository outboxLockRepository) {
-        return new JdbcLockRegistry(outboxLockRepository);
+    LockRegistry<DistributedLock> outboxLockRegistry(
+        @OutboxLockRepository LockRepository outboxLockRepository,
+        OutboxProperties outboxProperties
+    ) {
+        final var jdbcLockRegistry = new JdbcLockRegistry(outboxLockRepository);
+
+        jdbcLockRegistry.setIdleBetweenTries(outboxProperties.getPollerLockIdleBetweenTries());
+
+        return jdbcLockRegistry;
     }
 }

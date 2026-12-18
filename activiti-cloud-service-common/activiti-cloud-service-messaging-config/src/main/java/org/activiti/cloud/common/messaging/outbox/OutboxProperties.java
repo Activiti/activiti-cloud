@@ -66,8 +66,17 @@ public class OutboxProperties {
     @NotNull
     private Duration pollerIdlePeriod = Duration.ofMillis(100);
 
+    /**
+     * Poll try lock timeout. Default is 1s
+     */
     @NotNull
     private Duration pollerLockTimeout = Duration.ofSeconds(1);
+
+    /**
+     * Poll lock idle interval between attempts during lock acquisition. Default is 100ms
+     */
+    @NotNull
+    private Duration pollerLockIdleBetweenTries = Duration.ofMillis(100);
 
     /**
      * Transient headers stripped before persistence.
@@ -239,6 +248,14 @@ public class OutboxProperties {
         this.pollerLockTimeout = pollerLockTimeout;
     }
 
+    public Duration getPollerLockIdleBetweenTries() {
+        return pollerLockIdleBetweenTries;
+    }
+
+    public void setPollerLockIdleBetweenTries(Duration pollerLockIdleBetweenTries) {
+        this.pollerLockIdleBetweenTries = pollerLockIdleBetweenTries;
+    }
+
     @Override
     public String toString() {
         final StringBuffer sb = new StringBuffer("OutboxProperties{");
@@ -249,6 +266,7 @@ public class OutboxProperties {
         sb.append(", pollerActivePeriod=").append(pollerActivePeriod);
         sb.append(", pollerIdlePeriod=").append(pollerIdlePeriod);
         sb.append(", pollerLockTimeout=").append(pollerLockTimeout);
+        sb.append(", pollerLockIdleBetweenTries=").append(pollerLockIdleBetweenTries);
         sb.append(", headersToRemove=").append(
             headersToRemove == null ? "null" : Arrays.asList(headersToRemove).toString()
         );
