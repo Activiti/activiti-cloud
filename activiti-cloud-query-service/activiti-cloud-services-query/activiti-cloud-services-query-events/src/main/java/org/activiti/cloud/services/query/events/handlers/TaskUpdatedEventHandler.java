@@ -24,6 +24,7 @@ import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.task.model.events.CloudTaskUpdatedEvent;
 import org.activiti.cloud.services.query.model.QueryException;
 import org.activiti.cloud.services.query.model.TaskEntity;
+import org.springframework.util.StringUtils;
 
 public class TaskUpdatedEventHandler implements QueryEventHandler {
 
@@ -49,7 +50,15 @@ public class TaskUpdatedEventHandler implements QueryEventHandler {
         queryTaskEntity.setFormKey(eventTask.getFormKey());
         queryTaskEntity.setParentTaskId(eventTask.getParentTaskId());
         queryTaskEntity.setLastModified(new Date(taskUpdatedEvent.getTimestamp()));
-        queryTaskEntity.setStatus(eventTask.getStatus());
+        if (eventTask.getStatus() == Task.TaskStatus.CREATED || eventTask.getStatus() == Task.TaskStatus.ASSIGNED) {
+            queryTaskEntity.setStatus(
+                StringUtils.hasLength(queryTaskEntity.getAssignee())
+                    ? Task.TaskStatus.ASSIGNED
+                    : Task.TaskStatus.CREATED
+            );
+        } else {
+            queryTaskEntity.setStatus(eventTask.getStatus());
+        }
         queryTaskEntity.setAllowSelfService(eventTask.isAllowSelfService());
 
         entityManager.persist(queryTaskEntity);

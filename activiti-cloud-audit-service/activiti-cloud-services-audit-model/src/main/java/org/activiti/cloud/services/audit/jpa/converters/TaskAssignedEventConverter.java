@@ -22,6 +22,7 @@ import org.activiti.cloud.api.task.model.events.CloudTaskAssignedEvent;
 import org.activiti.cloud.api.task.model.impl.events.CloudTaskAssignedEventImpl;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.TaskAssignedEventEntity;
+import org.activiti.cloud.services.audit.jpa.events.TaskAssignmentEventMetadataEntity;
 
 public class TaskAssignedEventConverter extends BaseEventToEntityConverter {
 
@@ -43,10 +44,19 @@ public class TaskAssignedEventConverter extends BaseEventToEntityConverter {
     protected CloudRuntimeEventImpl<?, ?> createAPIEvent(AuditEventEntity auditEventEntity) {
         TaskAssignedEventEntity taskAssignedEventEntity = (TaskAssignedEventEntity) auditEventEntity;
 
-        return new CloudTaskAssignedEventImpl(
+        CloudTaskAssignedEventImpl apiEvent = new CloudTaskAssignedEventImpl(
             taskAssignedEventEntity.getEventId(),
             taskAssignedEventEntity.getTimestamp(),
             taskAssignedEventEntity.getTask()
         );
+        TaskAssignmentEventMetadataEntity metadata = taskAssignedEventEntity.getAssignmentMetadata();
+        if (metadata != null) {
+            apiEvent.setActor(metadata.getActor());
+            apiEvent.setActorUsername(metadata.getActorUsername());
+            apiEvent.setReason(metadata.getReason());
+            apiEvent.setAssignmentAction(metadata.getAssignmentAction());
+            apiEvent.setReassignmentId(metadata.getReassignmentId());
+        }
+        return apiEvent;
     }
 }

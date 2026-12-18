@@ -179,4 +179,64 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
             }
         }
     }
+
+    @Test
+    void shouldCreateAssignmentHistoryTableAndOrderedIndex() throws Exception {
+        try (Connection connection = dataSource.getConnection()) {
+            List<String> columns = new ArrayList<>();
+            try (ResultSet result = connection.getMetaData().getColumns(null, null, "TASK_ASSIGNMENT_HISTORY", null)) {
+                while (result.next()) {
+                    columns.add(result.getString("COLUMN_NAME"));
+                    if (
+                        "REASON".equals(result.getString("COLUMN_NAME")) ||
+                        "REASSIGNMENT_ID".equals(result.getString("COLUMN_NAME"))
+                    ) {
+                        assertThat(result.getInt("COLUMN_SIZE")).isEqualTo(255);
+                        assertThat(result.getString("IS_NULLABLE")).isEqualTo("YES");
+                    }
+                }
+            }
+            assertThat(columns).containsExactlyInAnyOrder(
+                "ID",
+                "TASK_ID",
+                "ACTOR",
+                "ACTOR_USERNAME",
+                "PREVIOUS_ASSIGNEE",
+                "NEW_ASSIGNEE",
+                "ACTION",
+                "TIMESTAMP",
+                "REASON",
+                "REASSIGNMENT_ID"
+            );
+            List<String> indexColumns = new ArrayList<>();
+            List<String> reassignmentIndexColumns = new ArrayList<>();
+            try (
+                ResultSet indexes = connection
+                    .getMetaData()
+                    .getIndexInfo(null, null, "TASK_ASSIGNMENT_HISTORY", false, false)
+            ) {
+                while (indexes.next()) {
+                    if ("IDX_TASK_ASSIGNMENT_HISTORY_TASK_TIME".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                        indexColumns.add(indexes.getString("COLUMN_NAME") + ":" + indexes.getString("ASC_OR_DESC"));
+                    }
+                    if ("IDX_TASK_ASSIGNMENT_HISTORY_REASSIGNMENT".equalsIgnoreCase(indexes.getString("INDEX_NAME"))) {
+                        reassignmentIndexColumns.add(indexes.getString("COLUMN_NAME"));
+                    }
+                }
+            }
+            assertThat(indexColumns).containsExactly("TASK_ID:A", "TIMESTAMP:D", "ID:D");
+            assertThat(reassignmentIndexColumns).containsExactly("TASK_ID", "REASSIGNMENT_ID");
+            try (
+                ResultSet columnsResult = connection
+                    .getMetaData()
+                    .getColumns(null, null, "TASK_ASSIGNMENT_EVENT_RECEIPT", null)
+            ) {
+                List<String> receiptColumns = new ArrayList<>();
+                while (columnsResult.next()) {
+                    receiptColumns.add(columnsResult.getString("COLUMN_NAME"));
+                }
+                assertThat(receiptColumns).containsExactlyInAnyOrder("ID", "TASK_ID");
+            }
+        }
+    }
 }

@@ -15,16 +15,30 @@
  */
 package org.activiti.cloud.services.audit.liquibase;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest
 @SpringBootApplication
 class ActivitiCloudAuditLiquibaseAutoConfigurationIT {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
     void contextLoads() {
         // application context loads successfully
+    }
+
+    @Test
+    void shouldCreateTaskAssignmentEventMetadataTable() {
+        assertThat(
+            jdbcTemplate.queryForObject("SELECT COUNT(*) FROM task_assignment_event_metadata", Integer.class)
+        ).isZero();
     }
 }
