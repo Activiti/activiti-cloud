@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions id="definitions"
+  xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+  xmlns:activiti="http://activiti.org/bpmn"
+  targetNamespace="Examples">
+
+  <process id="parentTerminateEndEventCallActivity" name="parentTerminateEndEventCallActivity" isExecutable="true">
+
+    <startEvent id="start" />
+    <sequenceFlow id="flowToFork" sourceRef="start" targetRef="fork" />
+
+    <parallelGateway id="fork" />
+    <sequenceFlow id="flowToCallActivity" sourceRef="fork" targetRef="callChild" />
+    <sequenceFlow id="flowToTerminateTask" sourceRef="fork" targetRef="terminateTask" />
+
+    <callActivity id="callChild" name="Call child" calledElement="simpleSubProcess" />
+    <sequenceFlow id="flowToNormalEnd" sourceRef="callChild" targetRef="normalEnd" />
+    <endEvent id="normalEnd" />
+
+    <userTask id="terminateTask" name="Complete to terminate" activiti:assignee="hruser" />
+    <sequenceFlow id="flowToTerminate" sourceRef="terminateTask" targetRef="terminateEnd" />
+    <endEvent id="terminateEnd">
+      <terminateEventDefinition />
+    </endEvent>
+
+  </process>
+
+</definitions>

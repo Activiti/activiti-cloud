@@ -37,6 +37,7 @@ import org.activiti.api.process.model.events.BPMNActivityEvent;
 import org.activiti.api.process.model.events.BPMNErrorReceivedEvent;
 import org.activiti.api.process.model.events.BPMNTimerEvent;
 import org.activiti.api.process.model.events.MessageSubscriptionCancelledEvent;
+import org.activiti.api.process.model.events.ProcessRuntimeEvent;
 import org.activiti.api.process.model.payloads.SignalPayload;
 import org.activiti.api.process.model.payloads.TimerPayload;
 import org.activiti.api.runtime.model.impl.BPMNActivityImpl;
@@ -404,6 +405,43 @@ public class AuditServiceIT {
             for (CloudRuntimeEvent e : retrievedEvents) {
                 assertThat(e.getEntityId()).isEqualTo("1234-abc-5678-def");
             }
+        });
+    }
+
+    @Test
+    public void should_persistProcessCancelledEventsForParentAndCalledChild() {
+        //given: PROCESS_CANCELLED for a parent and for its called child (terminate end event in the parent)
+        ProcessInstanceImpl parent = new ProcessInstanceImpl();
+        parent.setId(UUID.randomUUID().toString());
+        parent.setProcessDefinitionId("parentDefinitionId");
+        parent.setProcessDefinitionKey("parentProcess");
+
+        ProcessInstanceImpl child = new ProcessInstanceImpl();
+        child.setId(UUID.randomUUID().toString());
+        child.setProcessDefinitionId("childDefinitionId");
+        child.setProcessDefinitionKey("childProcess");
+        child.setParentId(parent.getId());
+
+        producer.send(new CloudProcessCancelledEventImpl(parent), new CloudProcessCancelledEventImpl(child));
+
+        await().untilAsserted(() -> {
+            //when
+            Map<String, Object> filters = new HashMap<>();
+            filters.put("eventType", ProcessRuntimeEvent.ProcessEvents.PROCESS_CANCELLED.name());
+            Collection<CloudRuntimeEvent> retrievedEvents = eventsRestTemplate
+                .executeFind(filters)
+                .getBody()
+                .getContent();
+
+            //then: both are persisted, each under its own process instance, the child linked to the parent
+            assertThat(retrievedEvents)
+                .filteredOn(
+                    event ->
+                        parent.getId().equals(event.getProcessInstanceId()) ||
+                        child.getId().equals(event.getProcessInstanceId())
+                )
+                .extracting(CloudRuntimeEvent::getProcessInstanceId, CloudRuntimeEvent::getParentProcessInstanceId)
+                .containsExactlyInAnyOrder(tuple(parent.getId(), null), tuple(child.getId(), parent.getId()));
         });
     }
 

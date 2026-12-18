@@ -143,6 +143,8 @@ public class AuditProducerIT {
     private static final String SIMPLE_SUB_PROCESS1 = "simpleSubProcess1";
     private static final String SIMPLE_SUB_PROCESS2 = "simpleSubProcess2";
     private static final String CALL_TWO_SUB_PROCESSES = "callTwoSubProcesses";
+    private static final String SIMPLE_SUB_PROCESS = "simpleSubProcess";
+    private static final String PARENT_TERMINATE_CALL_ACTIVITY = "parentTerminateEndEventCallActivity";
     private static final String PROCESS_WITH_POOLS_CANDIDATE_STARTERS = "process_pool2";
 
     private static final String EVERYONE_GROUP = "*";
@@ -1301,6 +1303,48 @@ public class AuditProducerIT {
                     tuple(PROCESS_CANCELLED, childProcesses.get(4).getId())
                 );
         });
+    }
+
+    @Test
+    void should_produceProcessCancelledEventsForParentAndCalledChild_when_parentReachesTerminateEndEvent() {
+        //given: the parent is waiting on its own task while the called child is active
+        CloudProcessInstance parent = processInstanceRestTemplate
+            .startProcessByKey(PARENT_TERMINATE_CALL_ACTIVITY, null, null)
+            .getBody();
+
+        List<ProcessInstance> childProcesses = new ArrayList<>(
+            processInstanceRestTemplate.getSubprocesses(parent.getId()).getBody().getContent()
+        );
+        assertThat(childProcesses).hasSize(1);
+        ProcessInstance child = childProcesses.getFirst();
+
+        List<CloudTask> parentTasks = new ArrayList<>(
+            processInstanceRestTemplate.getTasks(parent.getId()).getBody().getContent()
+        );
+        assertThat(parentTasks).hasSize(1);
+
+        //when: completing the parent task reaches the terminate end event
+        taskRestTemplate.complete(parentTasks.getFirst());
+
+        //then: one PROCESS_CANCELLED event for the parent and one for the called child
+        await().untilAsserted(() ->
+            assertThat(streamHandler.getAllReceivedEvents())
+                .filteredOn(event -> event.getEventType() == PROCESS_CANCELLED)
+                .filteredOn(
+                    event ->
+                        parent.getId().equals(event.getProcessInstanceId()) ||
+                        child.getId().equals(event.getProcessInstanceId())
+                )
+                .extracting(
+                    CloudRuntimeEvent::getProcessInstanceId,
+                    CloudRuntimeEvent::getParentProcessInstanceId,
+                    CloudRuntimeEvent::getProcessDefinitionKey
+                )
+                .containsExactlyInAnyOrder(
+                    tuple(parent.getId(), null, PARENT_TERMINATE_CALL_ACTIVITY),
+                    tuple(child.getId(), parent.getId(), SIMPLE_SUB_PROCESS)
+                )
+        );
     }
 
     @Test
