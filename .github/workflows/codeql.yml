@@ -53,8 +53,16 @@ jobs:
         # Learn more about CodeQL language support at https://aka.ms/codeql-docs/language-support
 
     steps:
+    - name: Check required secrets
+      if: github.secret_source == 'None'
+      uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+      with:
+        none-error-message: "Fork PRs cannot be validated in this repository."
+
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
           path: ~/.m2/repository
