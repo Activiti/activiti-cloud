@@ -73,6 +73,12 @@ jobs:
       with:
         version: ${{ env.MAVEN_VERSION }}
 
+    - name: Check required secrets
+      uses: Alfresco/alfresco-build-tools/.github/actions/github-require-secrets@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+      with:
+        dependabot-error-message: "This workflow requires secrets and cannot run for Dependabot."
+        none-error-message: "Fork PRs cannot be validated in this repository."
+
     - name: Authenticate with Cloudsmith
       uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
       with:
