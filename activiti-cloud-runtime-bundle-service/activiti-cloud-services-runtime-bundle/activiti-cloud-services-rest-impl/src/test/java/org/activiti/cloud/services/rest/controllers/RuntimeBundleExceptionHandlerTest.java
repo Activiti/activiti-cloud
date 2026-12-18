@@ -18,6 +18,7 @@ package org.activiti.cloud.services.rest.controllers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -25,11 +26,16 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.activiti.api.model.shared.model.ActivitiErrorMessage;
+import org.activiti.cloud.services.rest.conf.VariableValueTooLargeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.slf4j.LoggerFactory;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 
 @Isolated
 class RuntimeBundleExceptionHandlerTest {
@@ -83,5 +89,32 @@ class RuntimeBundleExceptionHandlerTest {
                         assertThat(throwable.getMessage()).isEqualTo("task already completed");
                     });
             });
+    }
+
+    @Test
+    void variableValueTooLargeReturnsBadRequestErrorMessage() {
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        given(request.getMethod()).willReturn("PUT");
+        given(request.getRequestURI()).willReturn("/v1/process-instances/1/variables");
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        EntityModel<ActivitiErrorMessage> result = handler.handleAppException(
+            new VariableValueTooLargeException(9000, 8192),
+            request,
+            response
+        );
+
+        assertThat(result.getContent()).isNotNull();
+        assertThat(result.getContent().getCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(result.getContent().getMessage()).isEqualTo(
+            "Non-whitelisted variable data of 9000 bytes exceeds the maximum allowed size of 8192 bytes"
+        );
+        verify(response).setContentType(MediaType.APPLICATION_JSON_VALUE);
+        assertThat(listAppender.list)
+            .hasSize(1)
+            .first()
+            .satisfies(event ->
+                assertThat(event.getFormattedMessage()).isEqualTo("PUT /v1/process-instances/1/variables failed")
+            );
     }
 }
