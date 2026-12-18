@@ -22,12 +22,15 @@ import java.time.Duration;
 import org.activiti.cloud.common.messaging.outbox.OutboxChannelInterceptorFactory;
 import org.activiti.cloud.common.messaging.outbox.OutboxLifecycleController;
 import org.activiti.cloud.common.messaging.outbox.OutboxLifecycleReconciler;
+import org.activiti.cloud.common.messaging.outbox.OutboxLockRepository;
 import org.activiti.cloud.common.messaging.outbox.OutboxProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.health.contributor.Status;
+import org.springframework.integration.jdbc.lock.DefaultLockRepository;
+import org.springframework.integration.jdbc.lock.LockRepository;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = { "activiti.cloud.messaging.outbox.enabled=true" })
@@ -47,6 +50,10 @@ class RuntimeBundleTransactedConnectorBindingOutboxIT extends RuntimeBundleTrans
 
     @Autowired
     private OutboxProperties outboxProperties;
+
+    @Autowired
+    @OutboxLockRepository
+    private LockRepository outboxLockRepository;
 
     @Test
     void outboxProperties() {
@@ -75,5 +82,12 @@ class RuntimeBundleTransactedConnectorBindingOutboxIT extends RuntimeBundleTrans
     @Test
     void outboxLifecycleController() {
         await().untilAsserted(() -> assertThat(outboxLifecycleController.allEndpointsRunning()).isTrue());
+    }
+
+    @Test
+    void outboxLockRepository() {
+        assertThat(outboxLockRepository).isInstanceOfSatisfying(DefaultLockRepository.class, it ->
+            assertThat(it.getInsertQuery()).endsWith(" ON CONFLICT DO NOTHING")
+        );
     }
 }

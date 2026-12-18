@@ -140,6 +140,7 @@ class OutboxAutoConfigurationIT {
         assertThat(outboxProperties.getPollerActivePeriod()).isEqualTo(Duration.ofMillis(10));
         assertThat(outboxProperties.getPollerIdlePeriod()).isEqualTo(Duration.ofMillis(100));
         assertThat(outboxProperties.getPollerReceiveTimeout()).isEqualTo(Duration.ofMillis(1000));
+        assertThat(outboxProperties.getPollerLockIdleBetweenTries()).isEqualTo(Duration.ofMillis(100));
         assertThat(outboxProperties.getReconcilePeriod()).isEqualTo(Duration.ofSeconds(1));
         assertThat(outboxProperties.getExcludes()).isNotEmpty();
         assertThat(outboxProperties.getHeadersToRemove()).containsOnly(
