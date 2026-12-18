@@ -81,6 +81,16 @@ public class CloudVariableInstanceImpl<T> extends CloudRuntimeEntityImpl impleme
         return value;
     }
 
+    @Override
+    public boolean hasValue() {
+        return value != null;
+    }
+
+    @Override
+    public void clearValue() {
+        value = null;
+    }
+
     public void setValue(T value) {
         this.value = value;
     }

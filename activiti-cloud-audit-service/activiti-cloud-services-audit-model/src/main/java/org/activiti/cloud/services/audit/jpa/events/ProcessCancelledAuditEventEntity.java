@@ -43,6 +43,11 @@ public class ProcessCancelledAuditEventEntity extends ProcessAuditEventEntity {
     }
 
     @Override
+    public boolean endsProcessInstance() {
+        return true;
+    }
+
+    @Override
     public String toString() {
         StringBuilder builder = new StringBuilder();
         builder

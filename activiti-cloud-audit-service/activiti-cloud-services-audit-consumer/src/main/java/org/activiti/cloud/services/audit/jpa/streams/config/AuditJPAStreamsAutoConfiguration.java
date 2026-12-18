@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.services.audit.jpa.streams.config;
 
+import jakarta.persistence.EntityManager;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -22,9 +23,18 @@ import java.util.function.Consumer;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannelHandler;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannels;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.EventsTransientRuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.IntegrationPayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.MessagePayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadBatchWriter;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.SignalPayloadUpdateStrategy;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.VariablePayloadUpdateStrategy;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
 import org.activiti.cloud.services.audit.jpa.streams.AuditConsumerChannelHandlerImpl;
 import org.slf4j.Logger;
@@ -52,9 +62,53 @@ public class AuditJPAStreamsAutoConfiguration {
     @ConditionalOnMissingBean
     public AuditConsumerChannelHandler auditConsumerChannelHandler(
         EventsRepository eventsRepository,
-        APIEventToEntityConverters eventConverters
+        APIEventToEntityConverters eventConverters,
+        EventsRuntimeVariableCleanup payloadCleanup,
+        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
     ) {
-        return new AuditConsumerChannelHandlerImpl(eventsRepository, eventConverters);
+        return new AuditConsumerChannelHandlerImpl(eventsRepository, eventConverters, payloadCleanup, policy);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public PayloadBatchWriter auditPayloadBatchWriter(EntityManager entityManager) {
+        return new PayloadBatchWriter(entityManager);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(VariablePayloadUpdateStrategy.class)
+    public VariablePayloadUpdateStrategy auditVariablePayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
+        return new VariablePayloadUpdateStrategy(payloadBatchWriter);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(IntegrationPayloadUpdateStrategy.class)
+    public IntegrationPayloadUpdateStrategy auditIntegrationPayloadUpdateStrategy(
+        PayloadBatchWriter payloadBatchWriter
+    ) {
+        return new IntegrationPayloadUpdateStrategy(payloadBatchWriter);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(MessagePayloadUpdateStrategy.class)
+    public MessagePayloadUpdateStrategy auditMessagePayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
+        return new MessagePayloadUpdateStrategy(payloadBatchWriter);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(SignalPayloadUpdateStrategy.class)
+    public SignalPayloadUpdateStrategy auditSignalPayloadUpdateStrategy(PayloadBatchWriter payloadBatchWriter) {
+        return new SignalPayloadUpdateStrategy(payloadBatchWriter);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(EventsRuntimeVariableCleanup.class)
+    public EventsRuntimeVariableCleanup auditPayloadCleanup(
+        EntityManager entityManager,
+        @Value("${activiti.cloud.processing-data.variables.cleanup-batch-size:100}") int pageSize,
+        List<PayloadUpdateStrategy> payloadUpdateStrategies
+    ) {
+        return new EventsTransientRuntimeVariableCleanup(entityManager, payloadUpdateStrategies, pageSize);
     }
 
     @Bean

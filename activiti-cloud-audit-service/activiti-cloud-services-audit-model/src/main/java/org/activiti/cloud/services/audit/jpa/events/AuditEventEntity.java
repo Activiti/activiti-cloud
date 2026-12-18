@@ -40,6 +40,7 @@ public abstract class AuditEventEntity {
 
     private String eventId;
     private Long timestamp;
+
     private String eventType;
 
     /* Cloud Data */
@@ -82,6 +83,10 @@ public abstract class AuditEventEntity {
         this.processDefinitionKey = cloudEvent.getProcessDefinitionKey();
         this.businessKey = cloudEvent.getBusinessKey();
         this.parentProcessInstanceId = cloudEvent.getParentProcessInstanceId();
+    }
+
+    public boolean endsProcessInstance() {
+        return false;
     }
 
     public String getEventId() {

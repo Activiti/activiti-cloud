@@ -29,26 +29,30 @@ import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
 import org.activiti.cloud.api.process.model.IncidentEvent.IncidentEventType;
 import org.activiti.cloud.api.process.model.IncidentSeverity;
 import org.activiti.cloud.api.process.model.impl.events.CloudIncidentCreatedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
+import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.converters.EventContextInfoAppender;
 import org.activiti.cloud.services.audit.jpa.converters.IncidentCreatedEventConverter;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.IncidentCreatedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCreatedAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class AuditConsumerChannelHandlerImplTest {
 
-    @InjectMocks
+    @Mock
+    private EventsRuntimeVariableCleanup payloadCleanup;
+
     private AuditConsumerChannelHandlerImpl handler;
 
     @Mock
@@ -59,6 +63,16 @@ class AuditConsumerChannelHandlerImplTest {
 
     @Captor
     private ArgumentCaptor<Iterable<AuditEventEntity>> argumentCaptor;
+
+    @BeforeEach
+    void configureKeepPolicy() {
+        handler = new AuditConsumerChannelHandlerImpl(
+            eventsRepository,
+            converters,
+            payloadCleanup,
+            VariableRetentionPolicy.PERSISTENT
+        );
+    }
 
     @Test
     void receiveEventShouldStoreEntity() {

@@ -17,12 +17,21 @@ package org.activiti.cloud.conf;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import jakarta.persistence.EntityManager;
+import java.util.List;
+import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
+import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,11 +42,14 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.integration.config.EnableIntegration;
 import org.springframework.integration.dsl.IntegrationFlow;
 import org.springframework.integration.test.context.SpringIntegrationTest;
+import org.springframework.integration.transaction.PseudoTransactionManager;
+import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.support.ErrorMessage;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringIntegrationTest
 @SpringJUnitConfig(QueryConsumerAutoConfigurationTest.TestConfiguration.class)
@@ -70,16 +82,49 @@ class QueryConsumerAutoConfigurationTest {
     }
 
     @Test
-    void queryConsumerMessageHandler_isConstructable() {
+    void should_cleanPayloads_whenPolicyIsSupported() {
+        var payloadCleanup = mock(QueryRuntimeVariableCleanup.class);
+        given(payloadCleanup.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
+
+        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.TRANSIENT);
+
+        verify(payloadCleanup).cleanup(handled.message().getPayload());
+        verify(handled.channel()).send(handled.message());
+    }
+
+    @Test
+    void should_sendMessage_whenPolicyIsNotSupported() {
+        var payloadCleanup = mock(QueryRuntimeVariableCleanup.class);
+
+        var handled = handleMessage(payloadCleanup, VariableRetentionPolicy.PERSISTENT);
+
+        verify(handled.channel()).send(handled.message());
+        verify(payloadCleanup, never()).cleanup(anyList());
+    }
+
+    private record HandledMessage(Message<List<CloudRuntimeEvent<?, ?>>> message, MessageChannel channel) {}
+
+    private HandledMessage handleMessage(QueryRuntimeVariableCleanup payloadCleanup, VariableRetentionPolicy policy) {
+        var optimizer = mock(QueryEventHandlerContextOptimizer.class);
+        var flow = mock(IntegrationFlow.class);
+        var channel = mock(MessageChannel.class);
+        given(flow.getInputChannel()).willReturn(channel);
         QueryConsumerMessageHandler handler = new QueryConsumerAutoConfiguration().queryConsumerMessageHandler(
             mock(QueryEventHandlerContext.class),
-            mock(QueryEventHandlerContextOptimizer.class),
+            optimizer,
             mock(EntityManager.class),
-            mock(IntegrationFlow.class),
-            100
+            flow,
+            100,
+            payloadCleanup,
+            policy
         );
+        List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
+        var message = MessageBuilder.withPayload(events).build();
+        given(optimizer.optimize(events)).willReturn(events);
 
-        assertThat(handler).isNotNull();
+        new TransactionTemplate(new PseudoTransactionManager()).executeWithoutResult(tx -> handler.accept(message));
+
+        return new HandledMessage(message, channel);
     }
 
     @Configuration
