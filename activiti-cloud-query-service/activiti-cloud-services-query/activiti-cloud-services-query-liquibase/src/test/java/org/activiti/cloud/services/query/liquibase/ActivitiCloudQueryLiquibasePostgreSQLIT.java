@@ -140,6 +140,38 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
     }
 
     @Test
+    void shouldDropUnusedIndexes() {
+        List<String> remaining = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE schemaname = current_schema()
+              AND indexname IN (
+                  'task_variable_value_idx', 'bpmn_sequence_flow_eventid_idx',
+                  'proc_var_executionid_idx', 'idx_pih_relation_type', 'task_var_executionid_idx'
+              )
+            """,
+            String.class
+        );
+
+        assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    void shouldKeepIndexesStillUnderInvestigation() {
+        List<String> remaining = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE schemaname = current_schema()
+              AND indexname IN ('process_variable_value_idx', 'bpmn_sequence_flow_elementid_idx')
+            """,
+            String.class
+        );
+
+        assertThat(remaining)
+            .containsExactlyInAnyOrder("process_variable_value_idx", "bpmn_sequence_flow_elementid_idx");
+    }
+
+    @Test
     void shouldKeepIndexesCoveringDroppedRedundantIndexes() {
         List<String> covering = jdbcTemplate.queryForList(
             """

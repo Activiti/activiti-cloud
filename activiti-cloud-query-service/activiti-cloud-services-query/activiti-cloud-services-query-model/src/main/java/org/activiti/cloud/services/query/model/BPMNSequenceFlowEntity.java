@@ -41,7 +41,6 @@ import org.springframework.format.annotation.DateTimeFormat;
             columnList = "processInstanceId,elementId",
             unique = false
         ),
-        @Index(name = "bpmn_sequence_flow_eventId_idx", columnList = "eventId", unique = true),
     }
 )
 @Immutable

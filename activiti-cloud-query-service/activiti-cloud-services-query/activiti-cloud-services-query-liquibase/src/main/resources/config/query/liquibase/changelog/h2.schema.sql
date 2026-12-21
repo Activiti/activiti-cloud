@@ -281,7 +281,6 @@ alter table bpmn_activity
 create index bpmn_sequence_flow_processInstance_idx on bpmn_sequence_flow (process_instance_id);
 create index bpmn_sequence_flow_elementId_idx on bpmn_sequence_flow (element_id);
 create index bpmn_sequence_flow_processInstance_elementId_idx on bpmn_sequence_flow (process_instance_id, element_id);
-create index bpmn_sequence_flow_eventId_idx on bpmn_sequence_flow (event_id);
 create index pd_name_idx on process_definition (name);
 create index pd_key_idx on process_definition (process_definition_key);
 create index pi_status_idx on process_instance (status);
@@ -293,7 +292,6 @@ create index pi_processDefinitionId_idx on process_instance (process_definition_
 create index pi_processDefinitionKey_idx on process_instance (process_definition_key);
 create index proc_var_processInstanceId_idx on process_variable (process_instance_id);
 create index proc_var_name_idx on process_variable (name);
-create index proc_var_executionId_idx on process_variable (execution_id);
 create index task_status_idx on task (status);
 create index task_processInstance_idx on task (process_instance_id);
 create index tcg_groupId_idx on task_candidate_group (group_id);
@@ -303,7 +301,6 @@ create index tcu_taskId_idx on task_candidate_user (task_id);
 create index task_var_processInstanceId_idx on task_variable (process_instance_id);
 create index task_var_taskId_idx on task_variable (task_id);
 create index task_var_name_idx on task_variable (name);
-create index task_var_executionId_idx on task_variable (execution_id);
 create index pi_processDefinitionName_idx on process_instance (process_definition_name);
 create index task_processDefinitionName_idx on task (process_definition_name);
 create index pcsg_groupId_idx on process_candidate_starter_group (group_id);
@@ -348,7 +345,6 @@ create table process_instance_hierarchy
 );
 create index idx_pih_ancestor      on process_instance_hierarchy (ancestor_id);
 create index idx_pih_descendant    on process_instance_hierarchy (descendant_id);
-create index idx_pih_relation_type on process_instance_hierarchy (relation_type);
 
 CREATE SEQUENCE QUERY_INT_MESSAGE_SEQ START WITH 1 INCREMENT BY 1;
 CREATE TABLE QUERY_INT_CHANNEL_MESSAGE (

@@ -59,7 +59,6 @@ import jakarta.persistence.Table;
     indexes = {
         @Index(name = "idx_pih_ancestor", columnList = "ancestor_id"),
         @Index(name = "idx_pih_descendant", columnList = "descendant_id"),
-        @Index(name = "idx_pih_relation_type", columnList = "relation_type"),
     }
 )
 public class ProcessInstanceHierarchyEntity {
