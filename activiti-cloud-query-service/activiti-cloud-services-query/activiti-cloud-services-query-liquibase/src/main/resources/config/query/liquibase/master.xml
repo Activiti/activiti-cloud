@@ -1484,4 +1484,64 @@
              stripComments="true"/>
   </changeSet>
 
+  <changeSet author="activiti-query" runInTransaction="false"
+             id="alter58-schema" dbms="postgresql">
+    <sqlFile encoding="utf8" path="changelog/58-alter.pg.schema.9.2.0.sql"
+             relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    <rollback>
+      <sqlFile encoding="utf8" path="changelog/58-rollback.pg.schema.9.2.0.sql"
+               relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    </rollback>
+  </changeSet>
+
+  <changeSet author="activiti-query" runInTransaction="false"
+             id="alter59-schema" dbms="postgresql">
+    <sqlFile encoding="utf8" path="changelog/59-alter.pg.schema.9.2.0.sql"
+             relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    <rollback>
+      <sqlFile encoding="utf8" path="changelog/59-rollback.pg.schema.9.2.0.sql"
+               relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    </rollback>
+  </changeSet>
+
+  <changeSet author="activiti-query" runInTransaction="false"
+             id="alter60-schema" dbms="postgresql">
+    <sqlFile encoding="utf8" path="changelog/60-alter.pg.schema.9.2.0.sql"
+             relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    <rollback>
+      <sqlFile encoding="utf8" path="changelog/60-rollback.pg.schema.9.2.0.sql"
+               relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    </rollback>
+  </changeSet>
+
+  <changeSet author="activiti-query" runInTransaction="false"
+             id="alter61-schema" dbms="postgresql">
+    <sqlFile encoding="utf8" path="changelog/61-alter.pg.schema.9.2.0.sql"
+             relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    <rollback>
+      <sqlFile encoding="utf8" path="changelog/61-rollback.pg.schema.9.2.0.sql"
+               relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    </rollback>
+  </changeSet>
+
+  <changeSet author="activiti-query" runInTransaction="false"
+             id="alter62-schema" dbms="postgresql">
+    <sqlFile encoding="utf8" path="changelog/62-alter.pg.schema.9.2.0.sql"
+             relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    <rollback>
+      <sqlFile encoding="utf8" path="changelog/62-rollback.pg.schema.9.2.0.sql"
+               relativeToChangelogFile="true" splitStatements="true" stripComments="true"/>
+    </rollback>
+  </changeSet>
+
+  <changeSet author="activiti-query"
+             id="h2-schema-alter63" dbms="h2">
+    <sqlFile dbms="h2"
+             encoding="utf8"
+             path="changelog/63-alter.h2.schema.9.2.0.sql"
+             relativeToChangelogFile="true"
+             splitStatements="true"
+             stripComments="true"/>
+  </changeSet>
+
 </databaseChangeLog>
