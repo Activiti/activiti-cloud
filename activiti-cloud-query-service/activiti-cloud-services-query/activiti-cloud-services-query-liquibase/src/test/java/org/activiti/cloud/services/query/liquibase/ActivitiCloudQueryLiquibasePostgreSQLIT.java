@@ -167,8 +167,10 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
             String.class
         );
 
-        assertThat(remaining)
-            .containsExactlyInAnyOrder("process_variable_value_idx", "bpmn_sequence_flow_elementid_idx");
+        assertThat(remaining).containsExactlyInAnyOrder(
+            "process_variable_value_idx",
+            "bpmn_sequence_flow_elementid_idx"
+        );
     }
 
     @Test
