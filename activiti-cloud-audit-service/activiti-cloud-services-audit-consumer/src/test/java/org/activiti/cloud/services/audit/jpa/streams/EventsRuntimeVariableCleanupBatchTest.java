@@ -17,52 +17,58 @@ package org.activiti.cloud.services.audit.jpa.streams;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
-import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidatesEvent;
+import org.activiti.cloud.common.cleanup.VariableCleanupType;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
+import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
+import org.activiti.cloud.services.audit.jpa.events.ProcessCancelledAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
+import org.activiti.cloud.services.audit.jpa.events.ProcessCreatedAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.context.ApplicationEventPublisher;
 
 class EventsRuntimeVariableCleanupBatchTest {
 
     private final EventsRepository repository = mock(EventsRepository.class);
     private final APIEventToEntityConverters converters = mock(APIEventToEntityConverters.class);
     private final EventToEntityConverter converter = mock(EventToEntityConverter.class);
-    private final EventsRuntimeVariableCleanup strategy = mock(EventsRuntimeVariableCleanup.class);
+    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 
-    @BeforeEach
-    void configurePolicySupport() {
-        given(strategy.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
-    }
+    @ParameterizedTest
+    @MethodSource("terminalEntities")
+    void should_saveBatchBeforePublishingTerminalMetadata(AuditEventEntity entity) {
+        prepareEvent(entity);
 
-    @Test
-    void should_saveBatchBeforeInvokingStrategy() {
-        var entity = prepareEvent();
+        handler(VariableRetentionPolicy.TRANSIENT).receiveCloudRuntimeEvent(
+            Map.of("id", "batch"),
+            new CloudProcessCompletedEventImpl()
+        );
 
-        handler().receiveCloudRuntimeEvent(Map.of("id", "batch"), new CloudProcessCompletedEventImpl());
-
-        var order = inOrder(repository, strategy);
+        var order = inOrder(repository, publisher);
         order.verify(repository).saveAll(List.of(entity));
-        order.verify(strategy).cleanup(List.of(entity));
+        order.verify(publisher).publishEvent(expected(entity));
     }
 
-    @Test
-    void should_saveWithoutCleanup_whenPolicyIsNotSupported() {
-        var entity = prepareEvent();
+    @ParameterizedTest
+    @MethodSource("terminalEntities")
+    void should_notPublishCandidates_whenPolicyIsPersistent(AuditEventEntity entity) {
+        prepareEvent(entity);
 
         handler(VariableRetentionPolicy.PERSISTENT).receiveCloudRuntimeEvent(
             Map.of("id", "batch"),
@@ -70,62 +76,95 @@ class EventsRuntimeVariableCleanupBatchTest {
         );
 
         then(repository).should().saveAll(List.of(entity));
-        then(strategy).should(never()).cleanup(anyList());
+        then(publisher).shouldHaveNoInteractions();
     }
 
-    @Test
-    void should_notCleanup_whenSavingFails() {
-        prepareEvent();
-        given(repository.saveAll(any())).willThrow(new IllegalStateException("save failed"));
+    @ParameterizedTest
+    @MethodSource("terminalEntities")
+    void should_ignoreTerminalEventsWithoutProcessId(AuditEventEntity entity) {
+        prepareEvent(entity);
+        entity.setProcessInstanceId(null);
 
-        var handler = handler();
-        Map<String, Object> id = Map.of("id", "batch");
-        var cloudProcessCompletedEvent = new CloudProcessCompletedEventImpl();
-        assertThatThrownBy(() -> handler.receiveCloudRuntimeEvent(id, cloudProcessCompletedEvent)).isInstanceOf(
-            IllegalStateException.class
-        );
-
-        then(strategy).should(never()).cleanup(anyList());
-    }
-
-    @Test
-    void should_propagateCleanupFailure() {
-        prepareEvent();
-        willThrow(new IllegalStateException("cleanup failed")).given(strategy).cleanup(anyList());
-
-        var handler = handler();
-        Map<String, Object> id = Map.of("id", "batch");
-        var cloudProcessCompletedEvent = new CloudProcessCompletedEventImpl();
-        assertThatThrownBy(() -> handler.receiveCloudRuntimeEvent(id, cloudProcessCompletedEvent))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("cleanup failed");
-    }
-
-    @Test
-    void should_cleanup_whenStrategySupportsPersistent() {
-        given(strategy.supports(VariableRetentionPolicy.PERSISTENT)).willReturn(true);
-        var entity = prepareEvent();
-
-        handler(VariableRetentionPolicy.PERSISTENT).receiveCloudRuntimeEvent(
+        handler(VariableRetentionPolicy.TRANSIENT).receiveCloudRuntimeEvent(
             Map.of("id", "batch"),
             new CloudProcessCompletedEventImpl()
         );
 
-        then(strategy).should().cleanup(List.of(entity));
+        then(publisher).shouldHaveNoInteractions();
     }
 
-    private ProcessCompletedEventEntity prepareEvent() {
+    @Test
+    void should_notPublishCandidatesForRunningProcesses() {
+        prepareEvent(new ProcessCreatedAuditEventEntity());
+
+        handler(VariableRetentionPolicy.TRANSIENT).receiveCloudRuntimeEvent(
+            Map.of("id", "batch"),
+            new CloudProcessCompletedEventImpl()
+        );
+
+        then(publisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void should_notPublishCandidates_whenSavingFails() {
+        prepareEvent(new ProcessCompletedEventEntity());
+        given(repository.saveAll(any())).willThrow(new IllegalStateException("save failed"));
+        var handler = handler(VariableRetentionPolicy.TRANSIENT);
+        var event = new CloudProcessCompletedEventImpl();
+        Map<String, Object> headers = Map.of("id", "batch");
+
+        assertThatThrownBy(() -> handler.receiveCloudRuntimeEvent(headers, event)).hasMessage("save failed");
+
+        then(publisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void should_publishOneBatchForDuplicateTerminalEvents() {
         var entity = new ProcessCompletedEventEntity();
+        prepareEvent(entity);
+        var event = new CloudProcessCompletedEventImpl();
+
+        handler(VariableRetentionPolicy.TRANSIENT).receiveCloudRuntimeEvent(Map.of("id", "batch"), event, event);
+
+        then(publisher).should().publishEvent(expected(entity));
+        then(publisher).shouldHaveNoMoreInteractions();
+    }
+
+    @Test
+    void should_ignoreNullBatch() {
+        handler(VariableRetentionPolicy.TRANSIENT).receiveCloudRuntimeEvent(
+            Map.of(),
+            (CloudProcessCompletedEventImpl[]) null
+        );
+
+        then(repository).shouldHaveNoInteractions();
+        then(publisher).shouldHaveNoInteractions();
+    }
+
+    private void prepareEvent(AuditEventEntity entity) {
+        entity.setProcessInstanceId("child");
+        entity.setTimestamp(1234L);
         given(converters.getConverterByEventTypeName("PROCESS_COMPLETED")).willReturn(converter);
         given(converter.convertToEntity(any())).willReturn(entity);
-        return entity;
     }
 
-    private AuditConsumerChannelHandlerImpl handler() {
-        return handler(VariableRetentionPolicy.TRANSIENT);
+    private VariableCleanupCandidatesEvent expected(AuditEventEntity entity) {
+        return new VariableCleanupCandidatesEvent(
+            Set.of(
+                new VariableCleanupCandidateRequest(
+                    entity.getProcessInstanceId(),
+                    VariableCleanupType.AUDIT,
+                    entity.getTimestamp()
+                )
+            )
+        );
     }
 
     private AuditConsumerChannelHandlerImpl handler(VariableRetentionPolicy policy) {
-        return new AuditConsumerChannelHandlerImpl(repository, converters, strategy, policy);
+        return new AuditConsumerChannelHandlerImpl(repository, converters, policy, publisher);
+    }
+
+    private static Stream<AuditEventEntity> terminalEntities() {
+        return Stream.of(new ProcessCompletedEventEntity(), new ProcessCancelledAuditEventEntity());
     }
 }

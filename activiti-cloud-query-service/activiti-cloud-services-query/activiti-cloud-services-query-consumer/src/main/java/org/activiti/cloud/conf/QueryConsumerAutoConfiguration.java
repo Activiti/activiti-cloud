@@ -21,15 +21,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
 import org.activiti.cloud.common.messaging.config.PartitionedChannelGracefulShutdown;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
-import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannels;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -38,6 +37,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cloud.stream.binding.InputBindingLifecycle;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.integration.channel.QueueChannel;
@@ -107,16 +107,16 @@ public class QueryConsumerAutoConfiguration {
         EntityManager entityManager,
         IntegrationFlow queryEventsQueueIntegrationFlow,
         @Value("${activiti.cloud.query.consumer.message-handler.chunk-size:100}") Integer chunkSize,
-        QueryRuntimeVariableCleanup payloadCleanup,
-        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
+        ApplicationEventPublisher eventPublisher,
+        VariableCleanupProperties cleanupProperties
     ) {
         return new QueryConsumerMessageHandler(
             eventHandlerContext,
             optimizer,
             entityManager,
             queryEventsQueueIntegrationFlow.getInputChannel(),
-            payloadCleanup,
-            policy
+            cleanupProperties.retentionPolicy(),
+            eventPublisher
         ).chunkSize(chunkSize);
     }
 

@@ -27,6 +27,7 @@
     <module>activiti-cloud-services-common-util</module>
     <module>activiti-cloud-services-common-security</module>
     <module>activiti-cloud-service-common-config</module>
+    <module>activiti-cloud-services-variable-cleanup</module>
     <module>activiti-cloud-services-swagger</module>
     <module>activiti-cloud-service-error-handlers</module>
     <module>activiti-cloud-service-common-liquibase</module>

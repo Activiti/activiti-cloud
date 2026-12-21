@@ -30,6 +30,8 @@ import jakarta.persistence.TypedQuery;
 import java.util.List;
 import java.util.Map;
 import org.activiti.api.runtime.model.impl.VariableInstanceImpl;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupAutoConfiguration;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.EventsTransientRuntimeVariableCleanup;
@@ -48,6 +50,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.Ordered;
@@ -56,6 +59,7 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 class EventsRuntimeVariableCleanupConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+        .withConfiguration(AutoConfigurations.of(VariableCleanupAutoConfiguration.class))
         .withUserConfiguration(AuditJPAStreamsAutoConfiguration.class)
         .withBean(EntityManager.class, () -> mock(EntityManager.class))
         .withBean(EventsRepository.class, () -> mock(EventsRepository.class))
@@ -68,7 +72,9 @@ class EventsRuntimeVariableCleanupConfigurationTest {
             .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
-                then(replacement).should().supports(VariableRetentionPolicy.PERSISTENT);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(
+                    VariableRetentionPolicy.PERSISTENT
+                );
             });
     }
 
@@ -102,14 +108,14 @@ class EventsRuntimeVariableCleanupConfigurationTest {
 
     @ParameterizedTest
     @EnumSource(VariableRetentionPolicy.class)
-    void should_passConfiguredPolicyToStrategy(VariableRetentionPolicy policy) {
+    void should_bindConfiguredPolicy(VariableRetentionPolicy policy) {
         var replacement = mock(EventsRuntimeVariableCleanup.class);
         runner
             .withBean("replacementCleanup", EventsRuntimeVariableCleanup.class, () -> replacement)
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy.name())
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(EventsRuntimeVariableCleanup.class);
-                then(replacement).should().supports(policy);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(policy);
             });
     }
 
@@ -121,8 +127,8 @@ class EventsRuntimeVariableCleanupConfigurationTest {
             .run(context -> {
                 assertThat(context).hasFailed();
                 assertThat(context.getStartupFailure())
-                    .hasMessageContaining("Failed to convert value")
-                    .hasMessageContaining("VariableRetentionPolicy");
+                    .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                    .hasStackTraceContaining("VariableRetentionPolicy");
             });
     }
 
@@ -145,7 +151,9 @@ class EventsRuntimeVariableCleanupConfigurationTest {
             })
             .run(context -> {
                 assertThat(context).hasNotFailed();
-                then(replacement).should().supports(VariableRetentionPolicy.TRANSIENT);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(
+                    VariableRetentionPolicy.TRANSIENT
+                );
             });
     }
 
@@ -293,7 +301,7 @@ class EventsRuntimeVariableCleanupConfigurationTest {
                 assertThat(context).hasFailed();
                 assertThat(context.getStartupFailure())
                     .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                    .hasStackTraceContaining("pageSize must be greater than zero");
+                    .hasStackTraceContaining("Variable cleanup batch size must be greater than zero");
             });
     }
 

@@ -17,110 +17,146 @@ package org.activiti.cloud.services.query.events.handlers;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
+import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
+import org.activiti.cloud.api.process.model.impl.events.CloudProcessCancelledEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidatesEvent;
+import org.activiti.cloud.common.cleanup.VariableCleanupType;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.context.ApplicationEventPublisher;
 
 class QueryRuntimeVariableCleanupBatchTest {
 
     private final QueryEventHandlerContext handlers = mock(QueryEventHandlerContext.class);
     private final QueryEventHandlerContextOptimizer optimizer = mock(QueryEventHandlerContextOptimizer.class);
     private final EntityManager entityManager = mock(EntityManager.class);
-    private final QueryRuntimeVariableCleanup strategy = mock(QueryRuntimeVariableCleanup.class);
+    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
 
     @BeforeEach
     void configureOptimizer() {
         given(optimizer.optimize(anyList())).willAnswer(call -> call.getArgument(0));
-        given(strategy.supports(VariableRetentionPolicy.TRANSIENT)).willReturn(true);
     }
 
     @Test
-    void should_cleanupOriginalBatchOnce_afterAllChunksAreFlushed() {
+    void should_publishOriginalBatchCandidatesOnce_afterAllChunksAreFlushed() {
         var completed = new CloudProcessCompletedEventImpl();
+        completed.setProcessInstanceId("child");
         var created = new CloudProcessCreatedEventImpl();
         List<CloudRuntimeEvent<?, ?>> events = List.of(completed, created);
-        var consumer = consumer().chunkSize(1);
 
-        consumer.receive(events, Map.of());
+        consumer(VariableRetentionPolicy.TRANSIENT).chunkSize(1).receive(events, Map.of());
 
-        var order = inOrder(handlers, entityManager, strategy);
+        var order = inOrder(handlers, entityManager, publisher);
         order.verify(handlers).handle(created);
         order.verify(entityManager).flush();
         order.verify(entityManager).clear();
         order.verify(handlers).handle(completed);
         order.verify(entityManager).flush();
         order.verify(entityManager).clear();
-        order.verify(strategy).cleanup(same(events));
-        then(strategy).should().supports(VariableRetentionPolicy.TRANSIENT);
-        then(strategy).shouldHaveNoMoreInteractions();
+        order.verify(publisher).publishEvent(expected(completed));
+        then(publisher).shouldHaveNoMoreInteractions();
     }
 
-    @Test
-    void should_processBatch_whenPolicyIsNotSupported() {
-        var event = new CloudProcessCreatedEventImpl();
+    @ParameterizedTest
+    @MethodSource("terminalEvents")
+    void should_publishCompletionAndCancellationMetadata(CloudRuntimeEventImpl<?, ?> event) {
+        event.setProcessInstanceId("process");
+
+        consumer(VariableRetentionPolicy.TRANSIENT).receive(List.of(event), Map.of());
+
+        then(publisher).should().publishEvent(expected(event));
+    }
+
+    @ParameterizedTest
+    @MethodSource("terminalEvents")
+    void should_notPublishCandidates_whenPolicyIsPersistent(CloudRuntimeEventImpl<?, ?> event) {
+        event.setProcessInstanceId("process");
 
         consumer(VariableRetentionPolicy.PERSISTENT).receive(List.of(event), Map.of());
 
         then(handlers).should().handle(event);
-        then(entityManager).should().flush();
-        then(strategy).should(never()).cleanup(anyList());
+        then(publisher).shouldHaveNoInteractions();
+    }
+
+    @ParameterizedTest
+    @MethodSource("terminalEvents")
+    void should_ignoreTerminalEventsWithoutProcessId(CloudRuntimeEventImpl<?, ?> event) {
+        consumer(VariableRetentionPolicy.TRANSIENT).receive(List.of(event), Map.of());
+
+        then(publisher).shouldHaveNoInteractions();
     }
 
     @Test
-    void should_notCleanup_whenEventHandlingFails() {
+    void should_notPublishCandidatesForRunningProcesses() {
         var event = new CloudProcessCreatedEventImpl();
+        event.setProcessInstanceId("process");
+
+        consumer(VariableRetentionPolicy.TRANSIENT).receive(List.of(event), Map.of());
+
+        then(publisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void should_publishOneBatchForDuplicateTerminalEvents() {
+        var event = new CloudProcessCompletedEventImpl();
+        event.setProcessInstanceId("process");
+
+        consumer(VariableRetentionPolicy.TRANSIENT).receive(List.of(event, event), Map.of());
+
+        then(publisher).should().publishEvent(expected(event));
+        then(publisher).shouldHaveNoMoreInteractions();
+    }
+
+    @Test
+    void should_notPublishCandidates_whenEventHandlingFails() {
+        var event = new CloudProcessCompletedEventImpl();
+        event.setProcessInstanceId("process");
         willThrow(new IllegalStateException("handler failed")).given(handlers).handle(event);
-
-        var consumer = consumer();
+        var consumer = consumer(VariableRetentionPolicy.TRANSIENT);
         List<CloudRuntimeEvent<?, ?>> events = List.of(event);
-        assertThatThrownBy(() -> consumer.receive(events, Map.of())).isInstanceOf(IllegalStateException.class);
 
-        then(strategy).should(never()).cleanup(anyList());
+        assertThatThrownBy(() -> consumer.receive(events, Map.of())).hasMessage("handler failed");
+
+        then(publisher).shouldHaveNoInteractions();
         then(entityManager).should().clear();
     }
 
-    @Test
-    void should_propagateCleanupFailure() {
-        willThrow(new IllegalStateException("cleanup failed")).given(strategy).cleanup(anyList());
-
-        var consumer = consumer();
-        List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
-        assertThatThrownBy(() -> consumer.receive(events, Map.of()))
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessage("cleanup failed");
-    }
-
-    @Test
-    void should_cleanup_whenStrategySupportsPersistent() {
-        given(strategy.supports(VariableRetentionPolicy.PERSISTENT)).willReturn(true);
-        List<CloudRuntimeEvent<?, ?>> events = List.of(new CloudProcessCreatedEventImpl());
-
-        consumer(VariableRetentionPolicy.PERSISTENT).receive(events, Map.of());
-
-        then(strategy).should().cleanup(events);
-    }
-
-    private QueryConsumerChannelHandler consumer() {
-        return consumer(VariableRetentionPolicy.TRANSIENT);
+    private VariableCleanupCandidatesEvent expected(CloudRuntimeEvent<?, ?> event) {
+        return new VariableCleanupCandidatesEvent(
+            Set.of(
+                new VariableCleanupCandidateRequest(
+                    event.getProcessInstanceId(),
+                    VariableCleanupType.QUERY,
+                    event.getTimestamp()
+                )
+            )
+        );
     }
 
     private QueryConsumerChannelHandler consumer(VariableRetentionPolicy policy) {
-        return new QueryConsumerChannelHandler(handlers, optimizer, entityManager, strategy, policy);
+        return new QueryConsumerChannelHandler(handlers, optimizer, entityManager, policy, publisher);
+    }
+
+    private static Stream<CloudRuntimeEventImpl<?, ?>> terminalEvents() {
+        return Stream.of(new CloudProcessCompletedEventImpl(), new CloudProcessCancelledEventImpl());
     }
 }

@@ -16,20 +16,24 @@
 package org.activiti.cloud.services.audit.jpa.streams;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.cleanup.VariableCleanupCandidatesEvent;
+import org.activiti.cloud.common.cleanup.VariableCleanupType;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
 import org.activiti.cloud.services.audit.api.streams.AuditConsumerChannelHandler;
-import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.repository.EventsRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.Headers;
 import org.springframework.transaction.annotation.Propagation;
@@ -44,19 +48,19 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     private final EventsRepository eventsRepository;
 
     private final APIEventToEntityConverters eventConverters;
-    private final EventsRuntimeVariableCleanup payloadCleanup;
-    private final boolean cleanupEnabled;
+    private final ApplicationEventPublisher eventPublisher;
+    private final VariableRetentionPolicy policy;
 
     public AuditConsumerChannelHandlerImpl(
         EventsRepository eventsRepository,
         APIEventToEntityConverters eventConverters,
-        EventsRuntimeVariableCleanup payloadCleanup,
-        VariableRetentionPolicy policy
+        VariableRetentionPolicy policy,
+        ApplicationEventPublisher eventPublisher
     ) {
         this.eventsRepository = eventsRepository;
         this.eventConverters = eventConverters;
-        this.payloadCleanup = payloadCleanup;
-        this.cleanupEnabled = payloadCleanup.supports(policy);
+        this.eventPublisher = eventPublisher;
+        this.policy = policy;
     }
 
     @SuppressWarnings("unchecked")
@@ -64,9 +68,27 @@ public class AuditConsumerChannelHandlerImpl implements AuditConsumerChannelHand
     public void receiveCloudRuntimeEvent(@Headers Map<String, Object> headers, CloudRuntimeEvent<?, ?>... events) {
         if (events != null) {
             var entities = convertAndSaveEvents(headers, events);
-            if (cleanupEnabled) {
-                payloadCleanup.cleanup(entities);
+            if (policy != VariableRetentionPolicy.PERSISTENT) {
+                publishCleanupCandidates(entities);
             }
+        }
+    }
+
+    private void publishCleanupCandidates(List<AuditEventEntity> events) {
+        var candidates = new HashSet<VariableCleanupCandidateRequest>();
+        for (AuditEventEntity event : events) {
+            if (event.endsProcessInstance() && event.getProcessInstanceId() != null) {
+                candidates.add(
+                    new VariableCleanupCandidateRequest(
+                        event.getProcessInstanceId(),
+                        VariableCleanupType.AUDIT,
+                        event.getTimestamp()
+                    )
+                );
+            }
+        }
+        if (!candidates.isEmpty()) {
+            eventPublisher.publishEvent(new VariableCleanupCandidatesEvent(candidates));
         }
     }
 

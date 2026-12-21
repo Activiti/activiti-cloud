@@ -22,7 +22,7 @@ import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,10 +42,10 @@ public class QueryConsumerMessageHandler
         QueryEventHandlerContextOptimizer optimizer,
         EntityManager entityManager,
         MessageChannel queryEventsChannel,
-        QueryRuntimeVariableCleanup payloadCleanup,
-        VariableRetentionPolicy policy
+        VariableRetentionPolicy policy,
+        ApplicationEventPublisher eventPublisher
     ) {
-        super(eventHandlerContext, optimizer, entityManager, payloadCleanup, policy);
+        super(eventHandlerContext, optimizer, entityManager, policy, eventPublisher);
         this.queryEventsChannel = queryEventsChannel;
     }
 

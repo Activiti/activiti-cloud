@@ -17,7 +17,7 @@ package org.activiti.cloud.services.query.events.config;
 
 import jakarta.persistence.EntityManager;
 import java.util.Set;
-import org.activiti.cloud.common.properties.VariableRetentionPolicy;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.handlers.ApplicationDeployedEventHandler;
@@ -71,9 +71,9 @@ import org.activiti.cloud.services.query.events.handlers.VariableDeletedEventHan
 import org.activiti.cloud.services.query.events.handlers.VariableUpdatedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.QueryTransientRuntimeVariableCleanup;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
@@ -85,15 +85,15 @@ public class EventHandlersAutoConfiguration {
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer fetchingOptimizer,
         EntityManager entityManager,
-        QueryRuntimeVariableCleanup payloadCleanup,
-        @Value("${activiti.cloud.processing-data.variables.retention-policy:PERSISTENT}") VariableRetentionPolicy policy
+        ApplicationEventPublisher eventPublisher,
+        VariableCleanupProperties cleanupProperties
     ) {
         return new QueryConsumerChannelHandler(
             eventHandlerContext,
             fetchingOptimizer,
             entityManager,
-            payloadCleanup,
-            policy
+            cleanupProperties.retentionPolicy(),
+            eventPublisher
         );
     }
 

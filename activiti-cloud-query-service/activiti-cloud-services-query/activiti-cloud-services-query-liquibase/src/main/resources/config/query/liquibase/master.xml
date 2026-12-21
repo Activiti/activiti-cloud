@@ -1500,4 +1500,28 @@
       <dropColumn tableName="task" columnName="last_variable_cleanup"/>
     </rollback>
   </changeSet>
+  <changeSet author="activiti-query" id="alter60-schema" dbms="postgresql,oracle,h2">
+    <createTable tableName="process_variable_cleanup">
+      <column name="process_instance_id" type="VARCHAR(255)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="cleanup_type" type="VARCHAR(16)">
+        <constraints nullable="false"/>
+      </column>
+      <column name="emitted_at" type="TIMESTAMP(6) WITH TIME ZONE">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+    <addPrimaryKey tableName="process_variable_cleanup"
+                   columnNames="process_instance_id,cleanup_type"
+                   constraintName="pk_process_variable_cleanup"/>
+    <createIndex tableName="process_variable_cleanup" indexName="idx_proc_var_cleanup_due">
+      <column name="cleanup_type"/>
+      <column name="emitted_at"/>
+      <column name="process_instance_id"/>
+    </createIndex>
+    <rollback>
+      <dropTable tableName="process_variable_cleanup"/>
+    </rollback>
+  </changeSet>
 </databaseChangeLog>

@@ -16,11 +16,12 @@
 package org.activiti.cloud.services.query.events.handlers.cleanup.variable;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.mock;
 
 import jakarta.persistence.EntityManager;
 import java.util.Map;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupAutoConfiguration;
+import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.config.EventHandlersAutoConfiguration;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
@@ -36,6 +38,7 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 class QueryRuntimeVariableCleanupConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
+        .withConfiguration(AutoConfigurations.of(VariableCleanupAutoConfiguration.class))
         .withUserConfiguration(EventHandlersAutoConfiguration.class)
         .withBean(EntityManager.class, () -> mock(EntityManager.class))
         .withBean(ApplicationRepository.class, () -> mock(ApplicationRepository.class));
@@ -47,7 +50,9 @@ class QueryRuntimeVariableCleanupConfigurationTest {
             .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
-                then(replacement).should().supports(VariableRetentionPolicy.PERSISTENT);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(
+                    VariableRetentionPolicy.PERSISTENT
+                );
             });
     }
 
@@ -77,14 +82,14 @@ class QueryRuntimeVariableCleanupConfigurationTest {
 
     @ParameterizedTest
     @EnumSource(VariableRetentionPolicy.class)
-    void should_passConfiguredPolicyToStrategy(VariableRetentionPolicy policy) {
+    void should_bindConfiguredPolicy(VariableRetentionPolicy policy) {
         var replacement = mock(QueryRuntimeVariableCleanup.class);
         runner
             .withBean("replacementCleanup", QueryRuntimeVariableCleanup.class, () -> replacement)
             .withPropertyValues("activiti.cloud.processing-data.variables.retention-policy=" + policy.name())
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(QueryRuntimeVariableCleanup.class);
-                then(replacement).should().supports(policy);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(policy);
             });
     }
 
@@ -96,8 +101,8 @@ class QueryRuntimeVariableCleanupConfigurationTest {
             .run(context -> {
                 assertThat(context).hasFailed();
                 assertThat(context.getStartupFailure())
-                    .hasMessageContaining("Failed to convert value")
-                    .hasMessageContaining("VariableRetentionPolicy");
+                    .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                    .hasStackTraceContaining("VariableRetentionPolicy");
             });
     }
 
@@ -120,7 +125,9 @@ class QueryRuntimeVariableCleanupConfigurationTest {
             })
             .run(context -> {
                 assertThat(context).hasNotFailed();
-                then(replacement).should().supports(VariableRetentionPolicy.TRANSIENT);
+                assertThat(context.getBean(VariableCleanupProperties.class).retentionPolicy()).isEqualTo(
+                    VariableRetentionPolicy.TRANSIENT
+                );
             });
     }
 

@@ -32,12 +32,12 @@ import org.activiti.cloud.api.process.model.impl.events.CloudProcessStartedEvent
 import org.activiti.cloud.api.task.model.impl.events.CloudTaskCreatedEventImpl;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
-import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.integration.transaction.PseudoTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class QueryConsumerChannelHandlerTest {
 
     @Mock
-    private QueryRuntimeVariableCleanup payloadCleanup;
+    private ApplicationEventPublisher eventPublisher;
 
     private QueryConsumerChannelHandler consumer;
 
@@ -64,8 +64,8 @@ class QueryConsumerChannelHandlerTest {
             eventHandlerContext,
             optimizer,
             entityManager,
-            payloadCleanup,
-            VariableRetentionPolicy.PERSISTENT
+            VariableRetentionPolicy.PERSISTENT,
+            eventPublisher
         );
     }
 
