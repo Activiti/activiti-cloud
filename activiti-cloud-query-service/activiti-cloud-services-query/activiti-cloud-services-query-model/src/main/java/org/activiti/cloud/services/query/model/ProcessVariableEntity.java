@@ -50,6 +50,7 @@ import org.hibernate.type.SqlTypes;
     indexes = {
         @Index(name = "proc_var_processInstanceId_idx", columnList = "processInstanceId", unique = false),
         @Index(name = "proc_var_name_idx", columnList = "name", unique = false),
+        @Index(name = "proc_var_executionId_idx", columnList = "executionId", unique = false),
     }
 )
 @DynamicInsert

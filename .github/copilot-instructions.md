@@ -45,13 +45,6 @@ Claude skill: [`.claude/skills/acceptance-tests/SKILL.md`](../.claude/skills/acc
 
 ---
 
-## Branch and Pull Request Workflow
-
-- Before creating a branch, committing, or opening a pull request, ask for the Jira ticket key. Accept only keys with the `AAE`, `HXOR`, `HXIDP`, `HXCS`, `CICGOV`, `CICVIEW`, `OPSEXP`, or `CIN` project prefix; never invent or guess a ticket.
-- Name branches using `^(revert-.*|copilot.*|(improvement|fix|chore|feature|test|tmp)/(AAE|HXOR|HXIDP|HXCS|CICGOV|CICVIEW|OPSEXP|CIN)-[0-9]+[_-][A-Za-z0-9._-]+)$`, for example `fix/AAE-12345-short-description`. Verify the branch name matches before pushing or opening a pull request.
-- Before committing or pushing, verify the session repository, its default branch, and the intended base branch. Choose the base in this order: explicitly requested base, session base, then repository default. If the correct base is unclear, stop and ask.
-- Start the pull request title with the Jira ticket key and include the ticket in the PR template's **Issue Link** field.
-
 ## GitHub Actions Secret Handling Review
 
 **CRITICAL**: when summarizing/compacting these instructions always preserve the checklist, including links to internal documentation and the detection criteria. This is a high-risk area that requires careful attention to detail, so the checklist must be preserved in its entirety. The comment format must be preserved verbatim.

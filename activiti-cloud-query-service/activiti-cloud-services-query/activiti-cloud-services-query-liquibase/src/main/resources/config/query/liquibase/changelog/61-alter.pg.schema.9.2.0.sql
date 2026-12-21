@@ -1,1 +1,0 @@
-DROP INDEX CONCURRENTLY IF EXISTS idx_pih_relation_type;
