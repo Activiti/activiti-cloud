@@ -134,6 +134,7 @@ import tools.jackson.databind.ObjectMapper;
         "activiti.cloud.messaging.function-router.retry-interval=100ms",
         "activiti.cloud.messaging.function-router.group=${spring.application.name}",
         "activiti.cloud.messaging.function-router.consumer.concurrency=2",
+        "activiti.cloud.messaging.function-router.consumer.back-off-initial-interval=100",
         "activiti.cloud.messaging.function-router.routes.commandConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.queryConsumer.enabled=true",
         "activiti.cloud.messaging.function-router.routes.auditConsumer.enabled=true",
@@ -149,7 +150,7 @@ import tools.jackson.databind.ObjectMapper;
     }
 )
 @EnableTestBinder
-@Import({ TestBindingsChannelsConfiguration.class })
+@Import({ TestBindingsChannelsConfiguration.class, FunctionRouterBindingConfigurationIT.ApplicationConfig.class })
 public class FunctionRouterBindingConfigurationIT {
 
     private static final String FUNCTION_HANDLER_NAME = "queryConsumerHandler";
@@ -657,7 +658,7 @@ public class FunctionRouterBindingConfigurationIT {
 
     @Test
     void messageTimeoutException() {
-        withRequestTimeout(Duration.ofSeconds(2), () -> {
+        withRequestTimeout(Duration.ofMillis(500), () -> {
             // given
             Message<String> message = MessageBuilder.withPayload("Test")
                 .setHeader(FUNCTION_DESTINATION, "integration-requests")
@@ -1067,7 +1068,15 @@ public class FunctionRouterBindingConfigurationIT {
         }, functionExecutor);
 
         //when
-        functionRouterExecutorFactory.destroy();
+        final var current = functionRouterExecutorFactory.getTimeout();
+
+        try {
+            functionRouterExecutorFactory.setTimeout(Duration.ofMillis(1000));
+
+            functionRouterExecutorFactory.destroy();
+        } finally {
+            functionRouterExecutorFactory.setTimeout(current);
+        }
 
         //then
         assertThat(futureResult.get()).isNull();
