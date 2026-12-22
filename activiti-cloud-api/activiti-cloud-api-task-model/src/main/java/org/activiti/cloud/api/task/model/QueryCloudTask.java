@@ -15,6 +15,7 @@
  */
 package org.activiti.cloud.api.task.model;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.activiti.cloud.api.model.shared.CloudVariableInstance;
@@ -35,5 +36,9 @@ public interface QueryCloudTask extends CloudTask {
         CLAIM,
         RELEASE,
         UPDATE,
+    }
+
+    default Instant getLastVariableCleanup() {
+        return null;
     }
 }

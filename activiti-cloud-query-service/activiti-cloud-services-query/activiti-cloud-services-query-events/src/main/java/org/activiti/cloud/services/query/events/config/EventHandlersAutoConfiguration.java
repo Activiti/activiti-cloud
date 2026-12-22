@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.events.config;
 
 import jakarta.persistence.EntityManager;
 import java.util.Set;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.handlers.ApplicationDeployedEventHandler;
@@ -68,8 +69,11 @@ import org.activiti.cloud.services.query.events.handlers.TaskVariableUpdater;
 import org.activiti.cloud.services.query.events.handlers.VariableCreatedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.VariableDeletedEventHandler;
 import org.activiti.cloud.services.query.events.handlers.VariableUpdatedEventHandler;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy.QueryTransientRuntimeVariableCleanup;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
@@ -80,9 +84,17 @@ public class EventHandlersAutoConfiguration {
     public QueryConsumerChannelHandler queryConsumerChannelHandler(
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer fetchingOptimizer,
-        EntityManager entityManager
+        EntityManager entityManager,
+        ApplicationEventPublisher eventPublisher,
+        VariableCleanupProperties cleanupProperties
     ) {
-        return new QueryConsumerChannelHandler(eventHandlerContext, fetchingOptimizer, entityManager);
+        return new QueryConsumerChannelHandler(
+            eventHandlerContext,
+            fetchingOptimizer,
+            entityManager,
+            cleanupProperties.retentionPolicy(),
+            eventPublisher
+        );
     }
 
     @Bean
@@ -101,6 +113,12 @@ public class EventHandlersAutoConfiguration {
     @ConditionalOnMissingBean
     public ProcessDeployedEventHandler processDeployedEventHandler(EntityManager entityManager) {
         return new ProcessDeployedEventHandler(entityManager);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(QueryRuntimeVariableCleanup.class)
+    public QueryRuntimeVariableCleanup queryPayloadCleanup(EntityManager entityManager) {
+        return new QueryTransientRuntimeVariableCleanup(entityManager);
     }
 
     @Bean

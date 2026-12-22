@@ -23,7 +23,7 @@ import org.activiti.cloud.api.process.model.events.CloudBPMNMessageEvent;
 import org.activiti.cloud.services.audit.jpa.converters.json.MessageJpaJsonConverter;
 
 @MappedSuperclass
-public abstract class MessageAuditEventEntity extends AuditEventEntity {
+public abstract class MessageAuditEventEntity extends AuditEventEntity implements VariablePayloadEvent {
 
     @Convert(converter = MessageJpaJsonConverter.class)
     @Column(columnDefinition = "text")
@@ -47,6 +47,18 @@ public abstract class MessageAuditEventEntity extends AuditEventEntity {
 
     public void setMessage(BPMNMessage message) {
         this.message = message;
+    }
+
+    @Override
+    public boolean isVariablePayloadEmpty() {
+        return message == null || !message.hasVariables();
+    }
+
+    @Override
+    public void clearVariablePayloads() {
+        if (message != null) {
+            message.clearVariables();
+        }
     }
 
     @Override

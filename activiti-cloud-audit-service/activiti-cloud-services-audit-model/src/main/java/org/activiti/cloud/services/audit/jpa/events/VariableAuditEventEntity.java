@@ -23,7 +23,7 @@ import org.activiti.cloud.api.model.shared.events.CloudVariableEvent;
 import org.activiti.cloud.services.audit.jpa.converters.json.VariableJpaJsonConverter;
 
 @MappedSuperclass
-public abstract class VariableAuditEventEntity extends AuditEventEntity {
+public abstract class VariableAuditEventEntity extends AuditEventEntity implements VariablePayloadEvent {
 
     private String variableName;
     private String variableType;
@@ -81,6 +81,18 @@ public abstract class VariableAuditEventEntity extends AuditEventEntity {
             this.variableType = variableInstance.getType();
             this.taskId = variableInstance.getTaskId();
             setEntityId(variableInstance.getName());
+        }
+    }
+
+    @Override
+    public boolean isVariablePayloadEmpty() {
+        return variableInstance == null || !variableInstance.hasValue();
+    }
+
+    @Override
+    public void clearVariablePayloads() {
+        if (variableInstance != null) {
+            variableInstance.clearValue();
         }
     }
 

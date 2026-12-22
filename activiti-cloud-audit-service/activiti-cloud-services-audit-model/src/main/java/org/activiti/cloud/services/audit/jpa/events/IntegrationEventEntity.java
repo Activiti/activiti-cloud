@@ -23,7 +23,7 @@ import org.activiti.cloud.api.process.model.events.CloudIntegrationEvent;
 import org.activiti.cloud.services.audit.jpa.converters.json.IntegrationContextJpaJsonConverter;
 
 @MappedSuperclass
-public abstract class IntegrationEventEntity extends AuditEventEntity {
+public abstract class IntegrationEventEntity extends AuditEventEntity implements VariablePayloadEvent {
 
     @Convert(converter = IntegrationContextJpaJsonConverter.class)
     @Column(columnDefinition = "text")
@@ -38,6 +38,22 @@ public abstract class IntegrationEventEntity extends AuditEventEntity {
 
     public IntegrationContext getIntegrationContext() {
         return integrationContext;
+    }
+
+    @Override
+    public boolean isVariablePayloadEmpty() {
+        return (
+            integrationContext == null ||
+            !(integrationContext.hasInboundVariables() || integrationContext.hasOutboundVariables())
+        );
+    }
+
+    @Override
+    public void clearVariablePayloads() {
+        if (integrationContext != null) {
+            integrationContext.clearInBoundVariables();
+            integrationContext.clearOutBoundVariables();
+        }
     }
 
     @Override

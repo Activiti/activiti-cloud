@@ -25,7 +25,7 @@ import org.activiti.cloud.services.audit.jpa.converters.json.SignalJpaJsonConver
 
 @Entity(name = SignalReceivedAuditEventEntity.SIGNAL_RECEIVED_EVENT)
 @DiscriminatorValue(value = SignalReceivedAuditEventEntity.SIGNAL_RECEIVED_EVENT)
-public class SignalReceivedAuditEventEntity extends AuditEventEntity {
+public class SignalReceivedAuditEventEntity extends AuditEventEntity implements VariablePayloadEvent {
 
     protected static final String SIGNAL_RECEIVED_EVENT = "SignalReceivedEvent";
 
@@ -46,6 +46,18 @@ public class SignalReceivedAuditEventEntity extends AuditEventEntity {
 
     public void setSignal(BPMNSignal signal) {
         this.signal = signal;
+    }
+
+    @Override
+    public boolean isVariablePayloadEmpty() {
+        return signal == null || !signal.hasVariables();
+    }
+
+    @Override
+    public void clearVariablePayloads() {
+        if (signal != null) {
+            signal.clearVariables();
+        }
     }
 
     @Override

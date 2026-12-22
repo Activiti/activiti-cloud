@@ -16,6 +16,7 @@
 package org.activiti.cloud.services.query.app;
 
 import jakarta.persistence.EntityManager;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,8 +24,15 @@ import java.util.stream.Gatherers;
 import org.activiti.cloud.api.events.CloudRuntimeEventSorter;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
 import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
+import org.activiti.cloud.api.process.model.events.CloudProcessCancelledEvent;
+import org.activiti.cloud.api.process.model.events.CloudProcessCompletedEvent;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidatesEvent;
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,16 +42,22 @@ public class QueryConsumerChannelHandler {
     private final QueryEventHandlerContext eventHandlerContext;
     private final QueryEventHandlerContextOptimizer optimizer;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
+    private final VariableRetentionPolicy policy;
     private int chunkSize = 100;
 
     public QueryConsumerChannelHandler(
         QueryEventHandlerContext eventHandlerContext,
         QueryEventHandlerContextOptimizer optimizer,
-        EntityManager entityManager
+        EntityManager entityManager,
+        VariableRetentionPolicy policy,
+        ApplicationEventPublisher eventPublisher
     ) {
         this.optimizer = optimizer;
         this.eventHandlerContext = eventHandlerContext;
         this.entityManager = entityManager;
+        this.eventPublisher = eventPublisher;
+        this.policy = policy;
     }
 
     public void receive(List<CloudRuntimeEvent<?, ?>> events, Map<String, Object> headers) {
@@ -64,6 +78,31 @@ public class QueryConsumerChannelHandler {
                     entityManager.clear();
                 }
             });
+        if (policy != VariableRetentionPolicy.PERSISTENT) {
+            publishCleanupCandidates(events);
+        }
+    }
+
+    private void publishCleanupCandidates(List<CloudRuntimeEvent<?, ?>> events) {
+        var candidates = new HashSet<VariableCleanupCandidateRequest>();
+        for (CloudRuntimeEvent<?, ?> event : events) {
+            if (endsProcessInstance(event) && event.getProcessInstanceId() != null) {
+                candidates.add(
+                    new VariableCleanupCandidateRequest(
+                        event.getProcessInstanceId(),
+                        VariableCleanupType.QUERY,
+                        event.getTimestamp()
+                    )
+                );
+            }
+        }
+        if (!candidates.isEmpty()) {
+            eventPublisher.publishEvent(new VariableCleanupCandidatesEvent(candidates));
+        }
+    }
+
+    private boolean endsProcessInstance(CloudRuntimeEvent<?, ?> event) {
+        return event instanceof CloudProcessCompletedEvent || event instanceof CloudProcessCancelledEvent;
     }
 
     public QueryConsumerChannelHandler chunkSize(int chunkSize) {

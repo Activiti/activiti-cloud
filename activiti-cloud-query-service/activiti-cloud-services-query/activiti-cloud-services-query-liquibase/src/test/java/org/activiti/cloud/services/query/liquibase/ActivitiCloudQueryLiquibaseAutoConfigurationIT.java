@@ -20,9 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeMap;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -178,5 +180,50 @@ class ActivitiCloudQueryLiquibaseAutoConfigurationIT {
                 assertThat(result.wasNull()).isTrue();
             }
         }
+    }
+
+    @Test
+    void should_createCleanupCandidatesWithEmissionTimeAndIndependentServiceKeys() throws Exception {
+        var columns = new ArrayList<String>();
+        var keyColumns = new TreeMap<Short, String>();
+        try (Connection connection = dataSource.getConnection()) {
+            try (
+                ResultSet metadata = connection.getMetaData().getColumns(null, null, "PROCESS_VARIABLE_CLEANUP", null)
+            ) {
+                while (metadata.next()) {
+                    var name = metadata.getString("COLUMN_NAME");
+                    columns.add(name);
+                    assertThat(metadata.getString("IS_NULLABLE")).isEqualTo("NO");
+                    if ("EMITTED_AT".equalsIgnoreCase(name)) {
+                        assertThat(metadata.getInt("DATA_TYPE")).isEqualTo(Types.TIMESTAMP_WITH_TIMEZONE);
+                    }
+                }
+            }
+            try (ResultSet metadata = connection.getMetaData().getPrimaryKeys(null, null, "PROCESS_VARIABLE_CLEANUP")) {
+                while (metadata.next()) {
+                    keyColumns.put(metadata.getShort("KEY_SEQ"), metadata.getString("COLUMN_NAME"));
+                }
+            }
+        }
+        assertThat(columns).containsExactly("PROCESS_INSTANCE_ID", "CLEANUP_TYPE", "EMITTED_AT");
+        assertThat(keyColumns.values()).containsExactly("PROCESS_INSTANCE_ID", "CLEANUP_TYPE");
+    }
+
+    @Test
+    void should_indexCleanupCandidatesByServiceEmissionTimeAndProcess() throws Exception {
+        var columns = new TreeMap<Short, String>();
+        try (
+            Connection connection = dataSource.getConnection();
+            ResultSet metadata = connection
+                .getMetaData()
+                .getIndexInfo(null, null, "PROCESS_VARIABLE_CLEANUP", false, false)
+        ) {
+            while (metadata.next()) {
+                if ("IDX_PROC_VAR_CLEANUP_DUE".equalsIgnoreCase(metadata.getString("INDEX_NAME"))) {
+                    columns.put(metadata.getShort("ORDINAL_POSITION"), metadata.getString("COLUMN_NAME"));
+                }
+            }
+        }
+        assertThat(columns.values()).containsExactly("CLEANUP_TYPE", "EMITTED_AT", "PROCESS_INSTANCE_ID");
     }
 }
