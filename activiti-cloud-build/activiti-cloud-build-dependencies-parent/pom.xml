@@ -21,16 +21,8 @@
     <rest-assured.version>6.0.0</rest-assured.version>
     <!-- AAE-43864 temporary update for security issue -->
     <plexus-utils.version>4.3.0</plexus-utils.version>
-    <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
-    <spring-kafka.version>4.2.1</spring-kafka.version>
-    <!-- Security fix AAE-49996: hibernate-platform pins micrometer-core below the version Spring Boot manages. -->
-    <micrometer.version>1.18.0</micrometer.version>
-    <!-- Security fix AAE-50658: override httpcore5 (incl. httpcore5-h2) transitive version. -->
-    <httpcore5.version>5.4.4</httpcore5.version>
-    <!-- Security fix AAE-50658: override httpclient5 (incl. httpclient5-cache/-fluent) transitive version. -->
-    <httpclient5.version>5.6.5</httpclient5.version>
-    <!-- Security fix AAE-52151 (was AAE-50657): override RabbitMQ amqp-client for GHSA-jh4v-gfqj-7rhx (frame-level OOM). Remove once the managed Spring Boot BOM ships amqp-client 5.34.0+. -->
-    <amqp-client.version>5.37.0</amqp-client.version>
+    <!-- Security fix AAE-49996: hibernate-platform pins micrometer-core below Spring Boot 4.2.1's managed version. -->
+    <micrometer.version>1.18.1</micrometer.version>
   </properties>
   <dependencyManagement>
     <dependencies>
@@ -73,9 +65,8 @@
         <scope>import</scope>
       </dependency>
       <!-- Security fix AAE-49996: hibernate-platform (imported above) pins micrometer-core to 1.16.0,
-           which wins over Spring Boot's managed 1.16.6 since both are import-scope BOMs and
-           hibernate-platform is declared first. Remove once hibernate-platform stops pinning it below
-           the version Spring Boot manages. -->
+           which takes precedence over Spring Boot's managed version. Remove once hibernate-platform stops
+           pinning it below the version Spring Boot manages. -->
       <dependency>
         <groupId>io.micrometer</groupId>
         <artifactId>micrometer-core</artifactId>
@@ -98,43 +89,6 @@
         <groupId>commons-fileupload</groupId>
         <artifactId>commons-fileupload</artifactId>
         <version>${commons-fileupload.version}</version>
-      </dependency>
-
-      <!-- Security fix AAE-47212/AAE-47213: override spring-kafka transitive version. -->
-      <dependency>
-        <groupId>org.springframework.kafka</groupId>
-        <artifactId>spring-kafka</artifactId>
-        <version>${spring-kafka.version}</version>
-      </dependency>
-
-      <!-- Security fix AAE-50658: override httpcore5/httpcore5-h2. Remove once the managed Spring Boot BOM ships httpcore5 5.4.3+.-->
-      <dependency>
-        <groupId>org.apache.httpcomponents.core5</groupId>
-        <artifactId>httpcore5</artifactId>
-        <version>${httpcore5.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.apache.httpcomponents.core5</groupId>
-        <artifactId>httpcore5-h2</artifactId>
-        <version>${httpcore5.version}</version>
-      </dependency>
-
-      <!-- Security fix AAE-50658: httpclient5 classic-I/O connection leak DoS. Separate release train from
-           httpcore5, managed by its own Spring Boot property. Remove once the managed Spring Boot BOM ships
-           httpclient5 5.6.3+. -->
-      <dependency>
-        <groupId>org.apache.httpcomponents.client5</groupId>
-        <artifactId>httpclient5</artifactId>
-        <version>${httpclient5.version}</version>
-      </dependency>
-
-      <!-- Security fix AAE-52151 (was AAE-50658): com.rabbitmq:amqp-client transitive version. Managed by the import-scope
-           Spring Boot BOM, so a property alone does not override it; an explicit dependencyManagement entry is
-           required. Remove once the managed Spring Boot BOM ships amqp-client 5.34.0+. -->
-      <dependency>
-        <groupId>com.rabbitmq</groupId>
-        <artifactId>amqp-client</artifactId>
-        <version>${amqp-client.version}</version>
       </dependency>
 
       <dependency>
