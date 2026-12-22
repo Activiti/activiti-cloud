@@ -51,7 +51,7 @@ import tools.jackson.databind.ObjectMapper;
 public class CloudConnectorAppIT {
 
     @ServiceConnection
-    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.8.6-management-alpine").withReuse(true);
+    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.13-management-alpine").withReuse(true);
 
     private static final String CONNECTOR_SUFFIX = "Connector";
 

@@ -71,7 +71,7 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 public class QueryApplicationIT {
 
     @ServiceConnection
-    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.8.6-management-alpine").withReuse(true);
+    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.13-management-alpine").withReuse(true);
 
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:15-alpine")

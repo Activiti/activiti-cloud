@@ -38,7 +38,7 @@ public class RabbitMQContainerApplicationInitializer
 
     private static final ConcurrentLinkedQueue<String> trackedVhosts = new ConcurrentLinkedQueue<>();
 
-    private static final RabbitMQContainer rabbitMQContainer = new RabbitMQContainer("rabbitmq:3.8.9-management-alpine")
+    private static final RabbitMQContainer rabbitMQContainer = new RabbitMQContainer("rabbitmq:3.13-management-alpine")
         .withReuse(true)
         .withExposedPorts(5672, 5671, 15672, 15671);
     protected static final String SET_PERMISSIONS_COMMAND =

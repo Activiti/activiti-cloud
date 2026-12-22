@@ -36,7 +36,7 @@ public class RuntimeBundleRabbitmqPrefixIT extends RuntimeBundleApplicationIT {
 
     @ServiceConnection
     @Container
-    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.8.6-management-alpine");
+    static final RabbitMQContainer rabbitMq = new RabbitMQContainer("rabbitmq:3.13-management-alpine");
 
     @Autowired
     private ActivitiCloudMessagingProperties messagingProperties;
