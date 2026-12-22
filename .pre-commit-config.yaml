@@ -22,7 +22,7 @@ repos:
           - java
           - markdown
         additional_dependencies:
-          - prettier@3.10.1
+          - prettier@3.10.2
           - prettier-plugin-java@2.12.0
         exclude: ^\.github/workflows/.*\.(lock\.yml|md)$
   - repo: https://github.com/sirosen/check-jsonschema
@@ -33,7 +33,7 @@ repos:
       - id: check-github-workflows
         exclude: ^\.github/workflows/.*\.lock\.yml$
   - repo: https://github.com/semgrep/pre-commit
-    rev: 5edb47f7049963d4aeee20b2d4843c2860a48112 # frozen: v1.187.0
+    rev: 4d4783a59d394cd5ec148149cfb84f7c163a5e42 # frozen: v1.189.0
     hooks:
       - id: semgrep
         types_or:
