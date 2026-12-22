@@ -1,0 +1,1 @@
+DROP INDEX CONCURRENTLY IF EXISTS bpmn_activity_type_name_starteddate_idx;

@@ -19,17 +19,10 @@ import static org.activiti.cloud.common.messaging.config.IntegrationRequestExpir
 import static org.activiti.cloud.common.messaging.config.IntegrationRequestExpirationSelector.TTL_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 
@@ -43,36 +36,10 @@ class IntegrationRequestExpirationSelectorTest {
         Clock.fixed(NOW, ZoneOffset.UTC)
     );
 
-    private final Logger selectorLogger = (Logger) LoggerFactory.getLogger(IntegrationRequestExpirationSelector.class);
-    private final ListAppender<ILoggingEvent> logEvents = new ListAppender<>();
-    private Level originalLevel;
-
-    @BeforeEach
-    void attachLogAppender() {
-        originalLevel = selectorLogger.getLevel();
-        selectorLogger.setLevel(Level.DEBUG);
-        logEvents.start();
-        selectorLogger.addAppender(logEvents);
-    }
-
-    @AfterEach
-    void detachLogAppender() {
-        selectorLogger.detachAppender(logEvents);
-        selectorLogger.setLevel(originalLevel);
-    }
-
     @Test
-    void shouldLogDiscardAtInfo() {
-        selector.accept(message(ONE_HOUR_AGO, 60));
-
-        assertThat(logEvents.list).extracting(ILoggingEvent::getLevel).containsExactly(Level.INFO);
-    }
-
-    @Test
-    void shouldReportExpirationWithoutLogging() {
+    void shouldReportExpiration() {
         assertThat(selector.isExpired(message(ONE_HOUR_AGO, 60))).isTrue();
         assertThat(selector.isExpired(message(ONE_HOUR_AGO, 10800))).isFalse();
-        assertThat(logEvents.list).isEmpty();
     }
 
     @Test

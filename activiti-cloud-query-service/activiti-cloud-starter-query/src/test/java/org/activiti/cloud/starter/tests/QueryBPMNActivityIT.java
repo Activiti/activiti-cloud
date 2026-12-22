@@ -28,6 +28,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import org.activiti.api.process.model.ProcessInstance;
@@ -497,13 +500,21 @@ class QueryBPMNActivityIT {
         });
     }
 
+    private final ExecutorService eventSenderPool = Executors.newFixedThreadPool(2);
+
     private Boolean withSupplyAsyncEventsSendResult(Supplier<CloudRuntimeEvent[]> supplier) {
         final List<CompletableFuture<Throwable>> completedServiceTasks = IntStream.range(0, 100)
-            .mapToObj(i -> CompletableFuture.supplyAsync(() -> eventsAggregator.sendAll(supplier.get()).orElse(null)))
+            .mapToObj(i ->
+                CompletableFuture.supplyAsync(
+                    () -> eventsAggregator.sendAll(supplier.get()).orElse(null),
+                    eventSenderPool
+                )
+            )
             .toList();
 
         return CompletableFuture.allOf(completedServiceTasks.toArray(CompletableFuture[]::new))
             .thenApply(v -> completedServiceTasks.stream().map(CompletableFuture::join).allMatch(Objects::isNull))
+            .orTimeout(10, TimeUnit.SECONDS)
             .join();
     }
 }

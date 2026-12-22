@@ -53,7 +53,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(
     classes = { QueryRestTestApplication.class, AlfrescoWebAutoConfiguration.class },
-    properties = { "spring.main.banner-mode=off", "spring.jpa.properties.hibernate.enable_lazy_load_no_trans=false" }
+    properties = {
+        "spring.main.banner-mode=off",
+        "spring.jpa.properties.hibernate.enable_lazy_load_no_trans=false",
+        "spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect",
+    }
 )
 @TestPropertySource("classpath:application-test.properties")
 @Testcontainers
@@ -339,6 +343,62 @@ class ServiceTaskAdminControllerIT {
             .then()
             .statusCode(200)
             .body(SERVICE_TASKS_ID_ROOT, contains("2", "1", "3"));
+    }
+
+    @Test
+    void should_returnServiceTasksSortedByStartedDateDescNullsLast_when_filteredByActivityName() {
+        queryTestUtils
+            .buildServiceTask()
+            .withId("1")
+            .withActivityName("callApi")
+            .withStartedDate(new Date(2000))
+            .save();
+
+        queryTestUtils.buildServiceTask().withId("2").withActivityName("callApi").save();
+
+        queryTestUtils
+            .buildServiceTask()
+            .withId("3")
+            .withActivityName("callApi")
+            .withStartedDate(new Date(3000))
+            .save();
+
+        queryTestUtils
+            .buildServiceTask()
+            .withId("4")
+            .withActivityName("sendEmail")
+            .withStartedDate(new Date(4000))
+            .save();
+
+        given()
+            .param("activityName", "callApi")
+            .param("sort", "startedDate,desc")
+            .accept(MediaType.APPLICATION_JSON)
+            .when()
+            .get(SEARCH_ENDPOINT)
+            .then()
+            .statusCode(200)
+            .body(SERVICE_TASKS_ID_ROOT, contains("3", "1", "2"));
+    }
+
+    @Test
+    void should_returnNoServiceTasks_when_filteredByNonExistingActivityName() {
+        queryTestUtils
+            .buildServiceTask()
+            .withId("1")
+            .withActivityName("callApi")
+            .withStartedDate(new Date(1000))
+            .save();
+
+        given()
+            .param("activityName", "nonExisting")
+            .param("sort", "startedDate,desc")
+            .accept(MediaType.APPLICATION_JSON)
+            .when()
+            .get(SEARCH_ENDPOINT)
+            .then()
+            .statusCode(200)
+            .body(ENTRIES_ROOT, hasSize(0));
     }
 
     @Test
