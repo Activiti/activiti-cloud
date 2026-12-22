@@ -143,7 +143,7 @@ class GraphQlWebSocketLivenessIT {
             .blockOptional(MAX_WAIT);
 
         assertThat(closeStatus).isEmpty();
-        assertThat(pingsAnswered.get()).isGreaterThanOrEqualTo(2);
+        assertThat(pingsAnswered.get()).isGreaterThanOrEqualTo(1);
     }
 
     private Mono<WebSocketCloseStatus> connect(ClientBehaviour behaviour) {

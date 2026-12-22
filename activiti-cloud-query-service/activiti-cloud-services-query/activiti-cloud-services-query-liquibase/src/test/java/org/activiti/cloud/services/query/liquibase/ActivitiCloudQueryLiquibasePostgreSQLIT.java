@@ -17,6 +17,7 @@ package org.activiti.cloud.services.query.liquibase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -84,6 +85,33 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
     }
 
     @Test
+    void shouldCreateActivityTypeNameStartedDateIndexForBpmnActivity() {
+        var index = jdbcTemplate.queryForMap(
+            """
+            SELECT pg_get_indexdef(indexrelid), indisvalid
+            FROM pg_index
+            WHERE indexrelid = 'bpmn_activity_type_name_starteddate_idx'::regclass
+            """
+        );
+
+        assertThat(index)
+            .containsEntry("indisvalid", true)
+            .extractingByKey("pg_get_indexdef")
+            .asString()
+            .contains("USING btree (activity_type, activity_name, started_date DESC NULLS LAST)");
+    }
+
+    @Test
+    void shouldKeepActivityTypeStartedDateIndexForBpmnActivity() {
+        String indexDef = jdbcTemplate.queryForObject(
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'bpmn_activity_activitytype_starteddate_idx'",
+            String.class
+        );
+
+        assertThat(indexDef).contains("USING btree (activity_type, started_date DESC NULLS LAST)");
+    }
+
+    @Test
     void shouldDropRootUnlinkedStartDateIndexReplacedByCoveringIndex() {
         String oldIndex = jdbcTemplate.queryForObject(
             "SELECT to_regclass('pi_root_unlinked_startdate_idx')::text",
@@ -91,5 +119,42 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
         );
 
         assertThat(oldIndex).isNull();
+    }
+
+    @Test
+    void shouldDropRedundantIndexesCoveredByOtherIndexes() {
+        List<String> remaining = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'idx_task_process_var_taskid_processvarid', 'task_process_variable_task_id_idx',
+                'idx_proc_var_defkey_name', 'tcu_taskid_idx',
+                'pcsg_processdefinition_idx', 'pcsu_processdefinition_idx', 'idx_pih_ancestor',
+                'bpmn_sequence_flow_processinstance_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(remaining).isEmpty();
+    }
+
+    @Test
+    void shouldKeepIndexesCoveringDroppedRedundantIndexes() {
+        List<String> covering = jdbcTemplate.queryForList(
+            """
+            SELECT indexname FROM pg_indexes
+            WHERE indexname IN (
+                'uk_task_process_var', 'process_definition_key_name_value_idx',
+                'task_candidate_user_pkey',
+                'process_candidate_starter_group_pkey', 'process_candidate_starter_user_pkey',
+                'process_instance_hierarchy_pkey',
+                'bpmn_sequence_flow_processinstance_elementid_idx'
+            )
+            """,
+            String.class
+        );
+
+        assertThat(covering).hasSize(7);
     }
 }

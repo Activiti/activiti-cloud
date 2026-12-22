@@ -44,6 +44,11 @@ public class ServiceTaskBuilder {
         return this;
     }
 
+    public ServiceTaskBuilder withActivityName(String activityName) {
+        serviceTask.setActivityName(activityName);
+        return this;
+    }
+
     public ServiceTaskBuilder withStartedDate(Date startedDate) {
         serviceTask.setStartedDate(startedDate);
         return this;

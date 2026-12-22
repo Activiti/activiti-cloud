@@ -12,9 +12,9 @@ on:
     secrets:
       BOT_GITHUB_TOKEN:
         required: true
-      NEXUS_USERNAME:
+      DOCKERHUB_USERNAME:
         required: true
-      NEXUS_PASSWORD:
+      DOCKERHUB_PASSWORD:
         required: true
 
 env:
@@ -22,6 +22,9 @@ env:
 
 jobs:
   test:
+    permissions:
+      contents: read
+      id-token: write
     name: maven-test (${{ matrix.short-name }})
     runs-on: ubuntu-latest
     strategy:
@@ -33,11 +36,15 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          persist-credentials: false
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@16298278308f674c76542d61658da190e975e31c # v19.16.0
-        env:
-          MAVEN_USERNAME: ${{ secrets.NEXUS_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+      - name: Authenticate with Cloudsmith
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+        with:
+          oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
+          verify-auth: "true"
+
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
           java-version: '25'
           java-distribution: 'corretto'
@@ -51,6 +58,8 @@ jobs:
           target-folder-upload-name: target-test-${{ matrix.short-name }}
           m2-cache-exclusion-pattern: org/activiti
           uploaded-artifacts-retention-days: '1'
+          docker-username: ${{ secrets.DOCKERHUB_USERNAME }}
+          docker-password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
       - name: Upload surefire reports
         if: always()
