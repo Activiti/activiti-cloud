@@ -31,6 +31,7 @@ import org.springframework.integration.dsl.IntegrationFlowAdapter;
 import org.springframework.integration.dsl.IntegrationFlowDefinition;
 import org.springframework.integration.dsl.Pollers;
 import org.springframework.integration.handler.advice.AbstractRequestHandlerAdvice;
+import org.springframework.integration.scheduling.PollSkipAdvice;
 import org.springframework.integration.support.locks.LockRegistry;
 import org.springframework.integration.util.DynamicPeriodicTrigger;
 import org.springframework.messaging.MessageHandler;
@@ -91,6 +92,7 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
                             .receiveTimeout(outboxProperties.getPollerReceiveTimeout().toMillis())
                             .errorChannel(ERROR_CHANNEL)
                             .advice(
+                                pollSkipAdvice(),
                                 pollCircuitBreakerAdvice(),
                                 pollLockAdvice(partitionKey),
                                 pollActiveIdleAdvice(dynamicPeriodicTrigger)
@@ -104,6 +106,10 @@ public class OutboxIntegrationFlow extends IntegrationFlowAdapter {
 
     private MessageHandler outboxMessageHandler(String partitionKey) {
         return new OutboxMessageHandler(partitionKey, streamBridgeProvider);
+    }
+
+    private PollSkipAdvice pollSkipAdvice() {
+        return new PollSkipAdvice(new QueueChannelPollSkipStrategy(queueChannel));
     }
 
     private PollLockAdvice pollLockAdvice(String partitionKey) {

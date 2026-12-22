@@ -54,6 +54,7 @@ import org.springframework.integration.aop.SimpleActiveIdleReceiveMessageAdvice;
 import org.springframework.integration.channel.DirectChannel;
 import org.springframework.integration.channel.QueueChannel;
 import org.springframework.integration.endpoint.PollingConsumer;
+import org.springframework.integration.scheduling.PollSkipAdvice;
 import org.springframework.integration.store.ChannelMessageStore;
 import org.springframework.integration.util.DynamicPeriodicTrigger;
 import org.springframework.messaging.Message;
@@ -202,16 +203,17 @@ class OutboxAutoConfigurationIT {
         await().untilAsserted(() ->
             assertThat(accessor.getPropertyValue("trigger")).isInstanceOfSatisfying(
                 DynamicPeriodicTrigger.class,
-                trigger -> assertThat(trigger.getDuration()).isEqualTo(outboxProperties.getPollerIdlePeriod())
+                trigger -> assertThat(trigger.getDuration()).isEqualTo(outboxProperties.getPollerActivePeriod())
             )
         );
 
         List<Advice> adviceChain = (List<Advice>) accessor.getPropertyValue("adviceChain");
-        assertThat(adviceChain).hasSize(4);
+        assertThat(adviceChain).hasSize(5);
 
-        assertThat(adviceChain.get(0)).isInstanceOf(CircuitBreakerPollerAdvice.class);
-        assertThat(adviceChain.get(1)).isInstanceOf(PollLockAdvice.class);
-        assertThat(adviceChain.get(2)).isInstanceOfSatisfying(
+        assertThat(adviceChain.get(0)).isInstanceOf(PollSkipAdvice.class);
+        assertThat(adviceChain.get(1)).isInstanceOf(CircuitBreakerPollerAdvice.class);
+        assertThat(adviceChain.get(2)).isInstanceOf(PollLockAdvice.class);
+        assertThat(adviceChain.get(3)).isInstanceOfSatisfying(
             SimpleActiveIdleReceiveMessageAdvice.class,
             activeIdleAdvice -> {
                 DirectFieldAccessor adviceAccessor = new DirectFieldAccessor(activeIdleAdvice);
@@ -223,7 +225,7 @@ class OutboxAutoConfigurationIT {
                 );
             }
         );
-        assertThat(adviceChain.get(3)).isInstanceOf(TransactionInterceptor.class);
+        assertThat(adviceChain.get(4)).isInstanceOf(TransactionInterceptor.class);
     }
 
     @Test
