@@ -99,7 +99,13 @@ public class ActivitiQueryConsumerAutoConfiguration {
     @ConditionalOnMissingBean
     Supplier<JacksonJsonObjectMapper> queryConsumerJsonObjectMapperProvider(
         @Value(
-            "${activiti.cloud.query.consumer.events.json.trusted-packages:org.activiti.api,org.activiti.cloud.api,java.math,java.time}"
+            "${activiti.cloud.query.consumer.events.json.trusted-packages:" +
+            "org.activiti.api.model.shared.model,org.activiti.api.process.model,org.activiti.api.process.model.impl," +
+            "org.activiti.api.runtime.model.impl,org.activiti.api.runtime.event.impl,org.activiti.api.task.model," +
+            "org.activiti.api.task.model.impl,org.activiti.cloud.api.model.shared.impl," +
+            "org.activiti.cloud.api.model.shared.impl.events,org.activiti.cloud.api.process.model.impl," +
+            "org.activiti.cloud.api.process.model.impl.events,org.activiti.cloud.api.task.model.impl," +
+            "org.activiti.cloud.api.task.model.impl.events,java.math,java.time}"
         ) String[] trustedPackages
     ) {
         return () -> new JacksonJsonObjectMapper(outboxMessageMapper(trustedPackages));
