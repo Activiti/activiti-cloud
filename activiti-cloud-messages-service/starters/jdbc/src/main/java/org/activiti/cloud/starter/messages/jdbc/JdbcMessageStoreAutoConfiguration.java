@@ -16,6 +16,7 @@
 package org.activiti.cloud.starter.messages.jdbc;
 
 import javax.sql.DataSource;
+import org.activiti.api.process.model.payloads.MessageEventPayload;
 import org.activiti.cloud.services.messages.core.config.MessageAggregatorProperties;
 import org.activiti.cloud.services.messages.core.config.MessagesCoreAutoConfiguration;
 import org.activiti.cloud.services.messages.core.config.MessagesMetadataStore;
@@ -50,6 +51,7 @@ public class JdbcMessageStoreAutoConfiguration {
     public MessageGroupStore messageStore(JdbcTemplate jdbcTemplate, MessageAggregatorProperties properties) {
         JdbcMessageStore messageStore = new JdbcMessageStore(jdbcTemplate);
         messageStore.setLazyLoadMessageGroups(false);
+        messageStore.addAllowedPatterns(MessageEventPayload.class.getName());
 
         if (StringUtils.hasText(properties.getMessageStoreEntity())) {
             messageStore.setTablePrefix(properties.getMessageStoreEntity());
