@@ -85,6 +85,33 @@ class ActivitiCloudQueryLiquibasePostgreSQLIT {
     }
 
     @Test
+    void shouldCreateActivityTypeNameStartedDateIndexForBpmnActivity() {
+        var index = jdbcTemplate.queryForMap(
+            """
+            SELECT pg_get_indexdef(indexrelid), indisvalid
+            FROM pg_index
+            WHERE indexrelid = 'bpmn_activity_type_name_starteddate_idx'::regclass
+            """
+        );
+
+        assertThat(index)
+            .containsEntry("indisvalid", true)
+            .extractingByKey("pg_get_indexdef")
+            .asString()
+            .contains("USING btree (activity_type, activity_name, started_date DESC NULLS LAST)");
+    }
+
+    @Test
+    void shouldKeepActivityTypeStartedDateIndexForBpmnActivity() {
+        String indexDef = jdbcTemplate.queryForObject(
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'bpmn_activity_activitytype_starteddate_idx'",
+            String.class
+        );
+
+        assertThat(indexDef).contains("USING btree (activity_type, started_date DESC NULLS LAST)");
+    }
+
+    @Test
     void shouldDropRootUnlinkedStartDateIndexReplacedByCoveringIndex() {
         String oldIndex = jdbcTemplate.queryForObject(
             "SELECT to_regclass('pi_root_unlinked_startdate_idx')::text",
