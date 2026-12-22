@@ -13,10 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup.config;
+package org.activiti.cloud.common.properties;
 
 import java.time.Duration;
-import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.Assert;
@@ -25,9 +24,12 @@ import org.springframework.util.Assert;
 public record VariableCleanupProperties(
     @DefaultValue("1h") Duration retentionTtl,
     @DefaultValue("PERSISTENT") VariableRetentionPolicy retentionPolicy,
-    @DefaultValue("100") int cleanupBatchSize
+    @DefaultValue("100") int cleanupBatchSize,
+    @DefaultValue("10m") Duration cleanupInterval
 ) {
     public VariableCleanupProperties {
+        Assert.notNull(cleanupInterval, "Variable cleanup interval is required");
+        Assert.isTrue(cleanupInterval.isPositive(), "Variable cleanup interval must be greater than zero");
         Assert.isTrue(cleanupBatchSize > 0, "Variable cleanup batch size must be greater than zero");
         Assert.notNull(retentionPolicy, "Variable retention policy is required");
         Assert.notNull(retentionTtl, "Variable retention TTL is required");

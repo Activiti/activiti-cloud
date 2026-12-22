@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup;
+package org.activiti.cloud.common.cleanup.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -21,8 +21,14 @@ import static org.mockito.Mockito.mock;
 import java.time.Duration;
 import java.util.Map;
 import javax.sql.DataSource;
-import org.activiti.cloud.common.cleanup.config.VariableCleanupAutoConfiguration;
-import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
+import org.activiti.cloud.common.cleanup.RuntimeVariableCleanup;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupCandidateProcessor;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupJob;
+import org.activiti.cloud.common.cleanup.listener.VariableCleanupCandidateRegistrar;
+import org.activiti.cloud.common.cleanup.listener.VariableCleanupCandidateRegistrationListener;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +40,9 @@ import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.scheduling.config.FixedDelayTask;
 
 class VariableCleanupAutoConfigurationTest {
 
@@ -60,6 +69,8 @@ class VariableCleanupAutoConfigurationTest {
             assertThat(properties.retentionPolicy()).isEqualTo(VariableRetentionPolicy.PERSISTENT);
             assertThat(properties.retentionTtl()).isEqualTo(Duration.ofHours(1));
             assertThat(properties.cleanupBatchSize()).isEqualTo(100);
+            assertThat(properties.cleanupInterval()).isEqualTo(Duration.ofMinutes(10));
+            assertThat(context).doesNotHaveBean("variableCleanupTaskScheduler");
         });
     }
 
@@ -67,11 +78,15 @@ class VariableCleanupAutoConfigurationTest {
     void should_notRegisterCandidatesForPersistentPolicyWithDatabase() {
         runner
             .withBean(DataSource.class, () -> mock(DataSource.class))
-            .run(context -> assertThat(context)
-                .hasNotFailed()
-                .doesNotHaveBean(JdbcVariableCleanupCandidateRepository.class)
-                .doesNotHaveBean(VariableCleanupCandidateRegistrar.class)
-                .doesNotHaveBean(VariableCleanupCandidateRegistrationListener.class));
+            .run(context ->
+                assertThat(context)
+                    .hasNotFailed()
+                    .doesNotHaveBean(JdbcVariableCleanupCandidateRepository.class)
+                    .doesNotHaveBean(VariableCleanupCandidateRegistrar.class)
+                    .doesNotHaveBean(VariableCleanupCandidateRegistrationListener.class)
+                    .doesNotHaveBean(VariableCleanupCandidateProcessor.class)
+                    .doesNotHaveBean("variableCleanupTaskScheduler")
+            );
     }
 
     @Test
@@ -79,11 +94,15 @@ class VariableCleanupAutoConfigurationTest {
         runner
             .withPropertyValues(PREFIX + "retention-policy=TRANSIENT")
             .withBean(DataSource.class, () -> mock(DataSource.class))
-            .run(context -> assertThat(context)
-                .hasNotFailed()
-                .hasSingleBean(JdbcVariableCleanupCandidateRepository.class)
-                .hasSingleBean(VariableCleanupCandidateRegistrar.class)
-                .hasSingleBean(VariableCleanupCandidateRegistrationListener.class));
+            .run(context ->
+                assertThat(context)
+                    .hasNotFailed()
+                    .hasSingleBean(JdbcVariableCleanupCandidateRepository.class)
+                    .hasSingleBean(VariableCleanupCandidateRegistrar.class)
+                    .hasSingleBean(VariableCleanupCandidateRegistrationListener.class)
+                    .hasSingleBean(VariableCleanupCandidateProcessor.class)
+                    .hasBean("variableCleanupTaskScheduler")
+            );
     }
 
     @Test
@@ -149,7 +168,9 @@ class VariableCleanupAutoConfigurationTest {
                                 "ACTIVITI_CLOUD_PROCESSINGDATA_VARIABLES_RETENTIONTTL",
                                 "2h",
                                 "ACTIVITI_CLOUD_PROCESSINGDATA_VARIABLES_CLEANUPBATCHSIZE",
-                                "7"
+                                "7",
+                                "ACTIVITI_CLOUD_PROCESSINGDATA_VARIABLES_CLEANUPINTERVAL",
+                                "3m"
                             )
                         )
                     );
@@ -158,7 +179,12 @@ class VariableCleanupAutoConfigurationTest {
             .run(context -> {
                 assertThat(context).hasNotFailed().hasSingleBean(VariableCleanupCandidateRegistrationListener.class);
                 assertThat(context.getBean(VariableCleanupProperties.class)).isEqualTo(
-                    new VariableCleanupProperties(Duration.ofHours(2), VariableRetentionPolicy.TRANSIENT, 7)
+                    new VariableCleanupProperties(
+                        Duration.ofHours(2),
+                        VariableRetentionPolicy.TRANSIENT,
+                        7,
+                        Duration.ofMinutes(3)
+                    )
                 );
             });
     }
@@ -200,5 +226,67 @@ class VariableCleanupAutoConfigurationTest {
                 assertThat(context).hasNotFailed().hasSingleBean(VariableCleanupCandidateRegistrationListener.class);
                 assertThat(context.getBean(VariableCleanupCandidateRegistrationListener.class)).isSameAs(replacement);
             });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "0s", "-1m", "invalid" })
+    void should_rejectInvalidCleanupInterval(String interval) {
+        runner
+            .withPropertyValues(PREFIX + "cleanup-interval=" + interval)
+            .run(context -> assertThat(context).hasFailed());
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "30s, PT30S", "10m, PT10M", "1h, PT1H" })
+    void should_scheduleBothJobsWithConfiguredIntervalAndInitialDelay(String interval, String expected) {
+        runner
+            .withPropertyValues(PREFIX + "retention-policy=TRANSIENT", PREFIX + "cleanup-interval=" + interval)
+            .withBean(DataSource.class, () -> mock(DataSource.class))
+            .withBean("queryVariableCleanupJob", VariableCleanupJob.class, () -> job(VariableCleanupType.QUERY))
+            .withBean("auditVariableCleanupJob", VariableCleanupJob.class, () -> job(VariableCleanupType.AUDIT))
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                var tasks = context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks();
+                assertThat(tasks).hasSize(2);
+                assertThat(tasks).allSatisfy(scheduled -> {
+                    assertThat(scheduled.getTask()).isInstanceOf(FixedDelayTask.class);
+                    var task = (FixedDelayTask) scheduled.getTask();
+                    assertThat(task.getIntervalDuration()).isEqualTo(Duration.parse(expected));
+                    assertThat(task.getInitialDelayDuration()).isEqualTo(Duration.parse(expected));
+                });
+                var scheduler = context.getBean("variableCleanupTaskScheduler", ThreadPoolTaskScheduler.class);
+                assertThat(scheduler.getPoolSize()).isEqualTo(2);
+                assertThat(context.getBean(VariableCleanupProperties.class).cleanupInterval()).isEqualTo(
+                    Duration.parse(expected)
+                );
+            });
+    }
+
+    @Test
+    void should_allowProcessorReplacement() {
+        var replacement = mock(VariableCleanupCandidateProcessor.class);
+        runner
+            .withPropertyValues(PREFIX + "retention-policy=TRANSIENT")
+            .withBean(DataSource.class, () -> mock(DataSource.class))
+            .withBean(VariableCleanupCandidateProcessor.class, () -> replacement)
+            .run(context -> {
+                assertThat(context).hasNotFailed().hasSingleBean(VariableCleanupCandidateProcessor.class);
+                assertThat(context.getBean(VariableCleanupCandidateProcessor.class)).isSameAs(replacement);
+            });
+    }
+
+    private VariableCleanupJob job(VariableCleanupType type) {
+        return new VariableCleanupJob(
+            mock(JdbcVariableCleanupCandidateRepository.class),
+            mock(VariableCleanupCandidateProcessor.class),
+            new VariableCleanupProperties(
+                Duration.ofHours(1),
+                VariableRetentionPolicy.TRANSIENT,
+                100,
+                Duration.ofMinutes(10)
+            ),
+            type,
+            mock(RuntimeVariableCleanup.class)
+        );
     }
 }

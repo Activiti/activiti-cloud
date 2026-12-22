@@ -18,11 +18,6 @@ package org.activiti.cloud.services.query.events.handlers.cleanup.variable.trans
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Objects;
-import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
-import org.activiti.cloud.api.process.model.events.CloudProcessCancelledEvent;
-import org.activiti.cloud.api.process.model.events.CloudProcessCompletedEvent;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.slf4j.Logger;
@@ -70,24 +65,13 @@ public class QueryTransientRuntimeVariableCleanup implements QueryRuntimeVariabl
     }
 
     @Override
-    public void cleanup(List<CloudRuntimeEvent<?, ?>> events) {
-        events
-            .stream()
-            .filter(event -> event instanceof CloudProcessCompletedEvent || event instanceof CloudProcessCancelledEvent)
-            .map(CloudRuntimeEvent::getProcessInstanceId)
-            .filter(Objects::nonNull)
-            .distinct()
-            .forEach(this::cleanProcess);
-    }
-
-    private void cleanProcess(String processInstanceId) {
+    public void cleanup(String processInstanceId) {
         long startTime = System.currentTimeMillis();
         LOGGER.info(
             "Starting Query payload cleanup for processInstanceId={} startTime={}",
             processInstanceId,
             startTime
         );
-        entityManager.flush();
 
         int deletedVariableLinks = deleteVariableLinks(processInstanceId);
         int deletedTaskVariables = deleteTaskVariables(processInstanceId);
@@ -108,10 +92,9 @@ public class QueryTransientRuntimeVariableCleanup implements QueryRuntimeVariabl
             .setParameter(PROCESS_INSTANCE_ID, processInstanceId)
             .executeUpdate();
 
-        entityManager.clear();
         long endTime = System.currentTimeMillis();
         LOGGER.info(
-            "Flushed Query payload cleanup for processInstanceId={}: deletedVariableLinks={}, " +
+            "Executed Query payload cleanup for processInstanceId={}: deletedVariableLinks={}, " +
                 "deletedTaskVariables={}, deletedProcessVariables={}, clearedIntegrationContexts={}, " +
                 "startTime={}, endTime={}, elapsedMs={}",
             processInstanceId,

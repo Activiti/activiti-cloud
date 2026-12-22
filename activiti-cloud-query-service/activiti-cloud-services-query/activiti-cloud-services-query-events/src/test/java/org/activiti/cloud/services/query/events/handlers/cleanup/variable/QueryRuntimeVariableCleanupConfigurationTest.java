@@ -21,7 +21,7 @@ import static org.mockito.Mockito.mock;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
 import org.activiti.cloud.common.cleanup.config.VariableCleanupAutoConfiguration;
-import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.config.EventHandlersAutoConfiguration;

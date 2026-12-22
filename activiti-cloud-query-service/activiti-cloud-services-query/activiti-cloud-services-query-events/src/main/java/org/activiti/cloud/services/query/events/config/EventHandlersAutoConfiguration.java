@@ -17,7 +17,7 @@ package org.activiti.cloud.services.query.events.config;
 
 import jakarta.persistence.EntityManager;
 import java.util.Set;
-import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.activiti.cloud.services.query.app.repository.ApplicationRepository;
 import org.activiti.cloud.services.query.events.handlers.ApplicationDeployedEventHandler;

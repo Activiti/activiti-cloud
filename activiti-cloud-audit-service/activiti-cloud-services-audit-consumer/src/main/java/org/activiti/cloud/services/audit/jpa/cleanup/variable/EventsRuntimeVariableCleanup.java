@@ -15,12 +15,6 @@
  */
 package org.activiti.cloud.services.audit.jpa.cleanup.variable;
 
-import java.util.List;
-import org.activiti.cloud.common.properties.VariableRetentionPolicy;
-import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
+import org.activiti.cloud.common.cleanup.RuntimeVariableCleanup;
 
-public interface EventsRuntimeVariableCleanup {
-    boolean supports(VariableRetentionPolicy policy);
-
-    void cleanup(List<AuditEventEntity> receivedEvents);
-}
+public interface EventsRuntimeVariableCleanup extends RuntimeVariableCleanup {}

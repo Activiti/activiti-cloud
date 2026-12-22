@@ -27,9 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRequest;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidatesEvent;
-import org.activiti.cloud.common.cleanup.VariableCleanupType;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidatesEvent;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.api.converters.EventToEntityConverter;
@@ -43,7 +43,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.context.ApplicationEventPublisher;
 
-class EventsRuntimeVariableCleanupBatchTest {
+class AuditCleanupCandidatePublicationTest {
 
     private final EventsRepository repository = mock(EventsRepository.class);
     private final APIEventToEntityConverters converters = mock(APIEventToEntityConverters.class);

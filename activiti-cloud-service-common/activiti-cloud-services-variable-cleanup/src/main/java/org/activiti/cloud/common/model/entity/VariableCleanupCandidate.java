@@ -13,11 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup;
+package org.activiti.cloud.common.model.entity;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
 import org.springframework.util.Assert;
 
 public record VariableCleanupCandidate(

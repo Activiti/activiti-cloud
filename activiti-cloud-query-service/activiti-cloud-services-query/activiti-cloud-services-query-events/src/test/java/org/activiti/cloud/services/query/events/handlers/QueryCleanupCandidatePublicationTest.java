@@ -33,9 +33,9 @@ import org.activiti.cloud.api.model.shared.impl.events.CloudRuntimeEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCancelledEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudProcessCreatedEventImpl;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRequest;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidatesEvent;
-import org.activiti.cloud.common.cleanup.VariableCleanupType;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidatesEvent;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
 import org.activiti.cloud.services.query.app.QueryConsumerChannelHandler;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +44,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.context.ApplicationEventPublisher;
 
-class QueryRuntimeVariableCleanupBatchTest {
+class QueryCleanupCandidatePublicationTest {
 
     private final QueryEventHandlerContext handlers = mock(QueryEventHandlerContext.class);
     private final QueryEventHandlerContextOptimizer optimizer = mock(QueryEventHandlerContextOptimizer.class);

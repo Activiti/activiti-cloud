@@ -41,7 +41,6 @@ import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.pa
 import org.activiti.cloud.services.audit.jpa.events.AuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.IntegrationRequestSentEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.MessageSentAuditEventEntity;
-import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.SignalReceivedAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.VariableCreatedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.VariableUpdatedEventEntity;
@@ -71,7 +70,6 @@ class EventsTransientRuntimeVariableCleanupTest {
     private PayloadUpdateStrategy matchingStrategy;
 
     private EventsTransientRuntimeVariableCleanup cleanup;
-    private ProcessCompletedEventEntity terminal;
 
     @BeforeEach
     void setUp() {
@@ -80,9 +78,6 @@ class EventsTransientRuntimeVariableCleanupTest {
             List.of(unrelatedStrategy, matchingStrategy),
             100
         );
-        terminal = new ProcessCompletedEventEntity();
-        terminal.setProcessInstanceId("process");
-        terminal.setAppName("app");
         given(entityManager.createQuery(anyString(), eq(AuditEventEntity.class))).willReturn(query);
         given(query.setParameter(anyString(), any())).willReturn(query);
         given(query.setMaxResults(anyInt())).willReturn(query);
@@ -101,7 +96,7 @@ class EventsTransientRuntimeVariableCleanupTest {
         };
         given(query.getResultList()).willReturn(List.of(event));
 
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("process");
 
         verifyNoInteractions(unrelatedStrategy, matchingStrategy);
     }
@@ -121,11 +116,9 @@ class EventsTransientRuntimeVariableCleanupTest {
             .given(matchingStrategy)
             .update(List.of(event));
 
-        cleanup.cleanup(List.of(terminal, terminal));
+        cleanup.cleanup("process");
 
         var order = inOrder(entityManager, matchingStrategy);
-        order.verify(entityManager).flush();
-        order.verify(entityManager).clear();
         order.verify(entityManager).createQuery(anyString(), eq(AuditEventEntity.class));
         order.verify(matchingStrategy).update(List.of(event));
         then(unrelatedStrategy).should(never()).update(any());
@@ -137,8 +130,7 @@ class EventsTransientRuntimeVariableCleanupTest {
         var event = variable("current");
         given(query.getResultList()).willReturn(List.of(event));
 
-        List<AuditEventEntity> terminalEvents = List.of(terminal);
-        assertThatThrownBy(() -> cleanup.cleanup(terminalEvents))
+        assertThatThrownBy(() -> cleanup.cleanup("process"))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("No payload update strategy");
 
@@ -154,8 +146,7 @@ class EventsTransientRuntimeVariableCleanupTest {
         given(matchingStrategy.supports(event)).willReturn(true);
         willThrow(new IllegalStateException("write failed")).given(matchingStrategy).update(List.of(event));
 
-        List<AuditEventEntity> terminalEvents = List.of(terminal);
-        assertThatThrownBy(() -> cleanup.cleanup(terminalEvents))
+        assertThatThrownBy(() -> cleanup.cleanup("process"))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage("write failed");
     }
@@ -166,8 +157,8 @@ class EventsTransientRuntimeVariableCleanupTest {
         given(query.getResultList()).willReturn(List.of(event));
         given(matchingStrategy.supports(event)).willReturn(true);
 
-        cleanup.cleanup(List.of(terminal));
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("process");
+        cleanup.cleanup("process");
 
         then(matchingStrategy).should().update(List.of(event));
     }
@@ -207,11 +198,9 @@ class EventsTransientRuntimeVariableCleanupTest {
             given(matchingStrategy.supports(any())).willReturn(true);
         }
 
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("process");
 
         var order = inOrder(entityManager, query, matchingStrategy);
-        order.verify(entityManager).flush();
-        order.verify(entityManager).clear();
         for (List<AuditEventEntity> page : pages) {
             order.verify(entityManager).createQuery(anyString(), eq(AuditEventEntity.class));
             order.verify(query).setMaxResults(batchSize);
@@ -258,7 +247,7 @@ class EventsTransientRuntimeVariableCleanupTest {
         given(query.getResultList()).willReturn(emptyPage, List.of(event));
         given(matchingStrategy.supports(event)).willReturn(true);
 
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("process");
 
         then(query).should().setParameter("lastId", 100L);
         then(query).should(times(2)).getResultList();
@@ -278,7 +267,7 @@ class EventsTransientRuntimeVariableCleanupTest {
         given(matchingStrategy.supports(any())).willReturn(true);
         given(unrelatedStrategy.supports(any())).willAnswer(invocation -> invocation.getArgument(0) == integration);
 
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("process");
 
         then(matchingStrategy).should().update(List.of(first, second));
         then(unrelatedStrategy).should().update(List.of(integration));

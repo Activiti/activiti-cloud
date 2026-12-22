@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup;
+package org.activiti.cloud.common.model.event;
 
-import java.util.Set;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
 
-public record VariableCleanupCandidatesEvent(Set<VariableCleanupCandidateRequest> candidates) {
-    public VariableCleanupCandidatesEvent {
-        candidates = Set.copyOf(candidates);
-    }
-}
+public record VariableCleanupCandidateRequest(
+    String processInstanceId,
+    VariableCleanupType cleanupType,
+    long emittedAt
+) {}

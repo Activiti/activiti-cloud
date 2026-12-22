@@ -20,10 +20,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +52,10 @@ import org.activiti.cloud.api.process.model.events.CloudBPMNSignalReceivedEvent;
 import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationErrorReceivedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationRequestedEventImpl;
 import org.activiti.cloud.api.process.model.impl.events.CloudIntegrationResultReceivedEventImpl;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupCandidateProcessor;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
+import org.activiti.cloud.common.model.entity.VariableCleanupCandidate;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
 import org.activiti.cloud.services.audit.api.converters.APIEventToEntityConverters;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.EventsRuntimeVariableCleanup;
 import org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy.payload.PayloadBatchWriter;
@@ -75,8 +82,6 @@ import org.activiti.cloud.services.audit.jpa.events.MessageAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.MessageReceivedAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.MessageSentAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.MessageWaitingAuditEventEntity;
-import org.activiti.cloud.services.audit.jpa.events.ProcessAuditEventEntity;
-import org.activiti.cloud.services.audit.jpa.events.ProcessCancelledAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCompletedEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.ProcessCreatedAuditEventEntity;
 import org.activiti.cloud.services.audit.jpa.events.SignalReceivedAuditEventEntity;
@@ -95,10 +100,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class EventsTransientPayloadCleanupPersistenceTest {
@@ -106,7 +116,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
     private LocalContainerEntityManagerFactoryBean factory;
     private EntityManager entityManager;
     private HikariDataSource dataSource;
-    private EventsRuntimeVariableCleanup cleanup;
+    private EventsRuntimeVariableCleanup eventsRuntimeVariableCleanup;
     private PayloadBatchWriter payloadBatchWriter;
 
     private final APIEventToEntityConverters eventConverters = new APIEventToEntityConverters(
@@ -150,7 +160,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
         entityManager.getTransaction().begin();
         var configuration = new AuditJPAStreamsAutoConfiguration();
         payloadBatchWriter = configuration.auditPayloadBatchWriter(entityManager);
-        cleanup = configuration.auditPayloadCleanup(
+        eventsRuntimeVariableCleanup = configuration.auditPayloadCleanup(
             entityManager,
             100,
             List.of(
@@ -177,66 +187,25 @@ class EventsTransientPayloadCleanupPersistenceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "root", "child", "linked" })
-    void should_clearOnlyCompletedProcessPayloads(String relationship) {
-        verifyOnlyTerminatingProcessPayloadsAreCleared("completed", relationship);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "root", "child", "linked" })
-    void should_clearOnlyCancelledProcessPayloads(String relationship) {
-        verifyOnlyTerminatingProcessPayloadsAreCleared("cancelled", relationship);
-    }
-
-    @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = { "app" })
     void should_clearPayloadsRegardlessOfApplicationName(String appName) {
-        for (ProcessAuditEventEntity terminal : List.of(
-            new ProcessCompletedEventEntity(),
-            new ProcessCancelledAuditEventEntity()
-        )) {
-            String processId = UUID.randomUUID().toString();
-            var payloads = seed(processId, appName);
-            terminal.setProcessInstanceId(processId);
-            terminal.setAppName(appName);
-            entityManager.persist(terminal);
+        String processId = UUID.randomUUID().toString();
+        var payloads = seed(processId, appName);
 
-            cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup(processId);
 
-            entityManager.clear();
-
-            for (AuditEventEntity event : payloads) {
-                var stored = entityManager.find(event.getClass(), event.getId());
-                assertThat(stored.getAppName()).isEqualTo(appName);
-                assertThat(stored.getProcessInstanceId()).isEqualTo(processId);
-                assertThat(stored.getEventId()).isEqualTo(event.getEventId());
-                assertThat(stored.getTimestamp()).isEqualTo(123L);
-                if (stored instanceof VariablePayloadEvent payload) {
-                    assertThat(payload.isVariablePayloadEmpty()).isTrue();
-                }
+        entityManager.clear();
+        for (AuditEventEntity event : payloads) {
+            var stored = entityManager.find(event.getClass(), event.getId());
+            assertThat(stored.getAppName()).isEqualTo(appName);
+            assertThat(stored.getProcessInstanceId()).isEqualTo(processId);
+            assertThat(stored.getEventId()).isEqualTo(event.getEventId());
+            assertThat(stored.getTimestamp()).isEqualTo(123L);
+            if (stored instanceof VariablePayloadEvent payload) {
+                assertThat(payload.isVariablePayloadEmpty()).isTrue();
             }
         }
-    }
-
-    @Test
-    void should_preservePayloadsForNonTerminalEvents() {
-        var payloads = seed("running", "app");
-        var payload = payloads.getFirst();
-        var running = new ProcessCreatedAuditEventEntity();
-        running.setProcessInstanceId("running");
-        running.setAppName("app");
-
-        cleanup.cleanup(List.of(running));
-        entityManager.clear();
-
-        assertThat(
-            (Object) entityManager
-                .find(VariableCreatedEventEntity.class, payload.getId())
-                .getVariableInstance()
-                .getValue()
-        ).isEqualTo("secret");
-        assertMessageAndSignalPayloadsRetained(payloads);
     }
 
     @Test
@@ -245,11 +214,8 @@ class EventsTransientPayloadCleanupPersistenceTest {
         var payload = payloads.getFirst();
         entityManager.getTransaction().commit();
         entityManager.getTransaction().begin();
-        var terminal = new ProcessCompletedEventEntity();
-        terminal.setProcessInstanceId("rollback");
-        terminal.setAppName("app");
 
-        cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup("rollback");
         entityManager.getTransaction().rollback();
         entityManager.clear();
         entityManager.getTransaction().begin();
@@ -272,11 +238,8 @@ class EventsTransientPayloadCleanupPersistenceTest {
             .toList();
         var otherProcess = seed("other-paged", "app");
         var otherApplication = seed("other-app-paged", "other-app");
-        var terminal = new ProcessCompletedEventEntity();
-        terminal.setProcessInstanceId("paged");
-        terminal.setAppName("app");
 
-        cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup("paged");
 
         entityManager.clear();
 
@@ -344,12 +307,8 @@ class EventsTransientPayloadCleanupPersistenceTest {
             .given(failingStrategy)
             .update(any());
         var failingCleanup = new EventsTransientRuntimeVariableCleanup(entityManager, List.of(failingStrategy), 100);
-        var terminal = new ProcessCompletedEventEntity();
-        terminal.setProcessInstanceId("failed-batch");
-        terminal.setAppName("app");
 
-        List<AuditEventEntity> terminalEvents = List.of(terminal);
-        assertThatThrownBy(() -> failingCleanup.cleanup(terminalEvents))
+        assertThatThrownBy(() -> failingCleanup.cleanup("failed-batch"))
             .isInstanceOf(IllegalStateException.class)
             .hasMessage("later batch failed");
         assertThat(batches.get()).isEqualTo(2);
@@ -419,10 +378,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
             .createNativeQuery("select " + column + " from audit_event where id = :id")
             .setParameter("id", event.getId())
             .getSingleResult();
-        var terminal = new ProcessCompletedEventEntity();
-        terminal.setProcessInstanceId(processId);
-        terminal.setAppName("app");
-        cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup(processId);
         entityManager
             .createNativeQuery("update audit_event set " + column + " = :payload where id = :id")
             .setParameter("payload", original)
@@ -432,7 +388,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
         entityManager.getTransaction().commit();
         entityManager.getTransaction().begin();
 
-        cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup(processId);
 
         entityManager.clear();
 
@@ -446,24 +402,26 @@ class EventsTransientPayloadCleanupPersistenceTest {
         assertThat(((VariablePayloadEvent) restored).isVariablePayloadEmpty()).isFalse();
     }
 
-    private void verifyOnlyTerminatingProcessPayloadsAreCleared(String state, String relationship) {
+    @ParameterizedTest
+    @CsvSource(value = { "NULL,target", "parent,parent" }, nullValues = "NULL")
+    void should_clearOnlyRequestedProcessPayloadsAndPreserveMetadata(String parentId, String rootId) {
         var payloads = seed("target", "app");
         var otherProcess = seed("other", "app");
         var otherApplication = seed("other-app-target", "other-app");
-        ProcessAuditEventEntity terminal = state.equals("completed")
-            ? new ProcessCompletedEventEntity()
-            : new ProcessCancelledAuditEventEntity();
+        var terminal = new ProcessCompletedEventEntity();
         var process = new ProcessInstanceImpl();
         process.setId("target");
-        process.setParentId(relationship.equals("child") ? "parent" : null);
-        process.setRootProcessInstanceId(relationship.equals("child") ? "parent" : "target");
+        process.setParentId(parentId);
+        process.setRootProcessInstanceId(rootId);
         terminal.setProcessInstance(process);
         terminal.setProcessInstanceId("target");
-        terminal.setParentProcessInstanceId(relationship.equals("child") ? "parent" : null);
+        terminal.setParentProcessInstanceId(parentId);
         terminal.setAppName("app");
         entityManager.persist(terminal);
+        entityManager.flush();
+        entityManager.clear();
 
-        cleanup.cleanup(List.of(terminal, terminal));
+        eventsRuntimeVariableCleanup.cleanup("target");
 
         entityManager.flush();
         entityManager.clear();
@@ -508,40 +466,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
                     .isEqualTo(instance);
                 assertThat(storedPayloads[1]).isNull();
             }
-            if (stored instanceof VariableUpdatedEventEntity updated) {
-                assertThat(updated.getPreviousValue()).isNull();
-            }
-            if (stored instanceof IntegrationEventEntity integration) {
-                assertThat(integration.getIntegrationContext().getInBoundVariables()).isEmpty();
-                assertThat(integration.getIntegrationContext().getOutBoundVariables()).isEmpty();
-                assertThat(integration.getIntegrationContext().getId()).startsWith("context-");
-            }
-            if (stored instanceof MessageAuditEventEntity messageEvent) {
-                var message = messageEvent.getMessage();
-                assertMessageMetadata(message, "target");
-                assertThat(message.getMessagePayload().getVariables()).isEmpty();
-                assertThat(message.getMessagePayload().getId()).isEqualTo(
-                    ((MessageAuditEventEntity) event).getMessage().getMessagePayload().getId()
-                );
-                var apiEvent = (CloudBPMNMessageEvent) eventConverters
-                    .getConverterByEventTypeName(stored.getEventType())
-                    .convertToAPI(stored);
-                assertThat(apiEvent.getEntity()).usingRecursiveComparison().isEqualTo(message);
-                assertStoredJson(stored, "message", new MessageJpaJsonConverter(), message);
-            }
-            if (stored instanceof SignalReceivedAuditEventEntity signalEvent) {
-                var signal = signalEvent.getSignal();
-                assertSignalMetadata(signal, "target");
-                assertThat(signal.getSignalPayload().getVariables()).isEmpty();
-                assertThat(signal.getSignalPayload().getId()).isEqualTo(
-                    ((SignalReceivedAuditEventEntity) event).getSignal().getSignalPayload().getId()
-                );
-                var apiEvent = (CloudBPMNSignalReceivedEvent) eventConverters
-                    .getConverterByEventTypeName(stored.getEventType())
-                    .convertToAPI(stored);
-                assertThat(apiEvent.getEntity()).usingRecursiveComparison().isEqualTo(signal);
-                assertStoredJson(stored, "signal", new SignalJpaJsonConverter(), signal);
-            }
+            assertStoredEvents(event, stored);
         }
         for (AuditEventEntity event : List.of(otherProcess.getFirst(), otherApplication.getFirst())) {
             assertThat(
@@ -554,13 +479,50 @@ class EventsTransientPayloadCleanupPersistenceTest {
         assertMessageAndSignalPayloadsRetained(otherProcess);
         assertMessageAndSignalPayloadsRetained(otherApplication);
 
-        cleanup.cleanup(List.of(terminal));
+        eventsRuntimeVariableCleanup.cleanup("target");
         entityManager.clear();
         for (AuditEventEntity event : payloads) {
             var stored = entityManager.find(event.getClass(), event.getId());
             if (stored instanceof VariablePayloadEvent payload) {
                 assertThat(payload.isVariablePayloadEmpty()).isTrue();
             }
+        }
+    }
+
+    private void assertStoredEvents(AuditEventEntity event, AuditEventEntity stored) {
+        if (stored instanceof VariableUpdatedEventEntity updated) {
+            assertThat(updated.getPreviousValue()).isNull();
+        }
+        if (stored instanceof IntegrationEventEntity integration) {
+            assertThat(integration.getIntegrationContext().getInBoundVariables()).isEmpty();
+            assertThat(integration.getIntegrationContext().getOutBoundVariables()).isEmpty();
+            assertThat(integration.getIntegrationContext().getId()).startsWith("context-");
+        }
+        if (stored instanceof MessageAuditEventEntity messageEvent) {
+            var message = messageEvent.getMessage();
+            assertMessageMetadata(message, "target");
+            assertThat(message.getMessagePayload().getVariables()).isEmpty();
+            assertThat(message.getMessagePayload().getId()).isEqualTo(
+                ((MessageAuditEventEntity) event).getMessage().getMessagePayload().getId()
+            );
+            var apiEvent = (CloudBPMNMessageEvent) eventConverters
+                .getConverterByEventTypeName(stored.getEventType())
+                .convertToAPI(stored);
+            assertThat(apiEvent.getEntity()).usingRecursiveComparison().isEqualTo(message);
+            assertStoredJson(stored, "message", new MessageJpaJsonConverter(), message);
+        }
+        if (stored instanceof SignalReceivedAuditEventEntity signalEvent) {
+            var signal = signalEvent.getSignal();
+            assertSignalMetadata(signal, "target");
+            assertThat(signal.getSignalPayload().getVariables()).isEmpty();
+            assertThat(signal.getSignalPayload().getId()).isEqualTo(
+                ((SignalReceivedAuditEventEntity) event).getSignal().getSignalPayload().getId()
+            );
+            var apiEvent = (CloudBPMNSignalReceivedEvent) eventConverters
+                .getConverterByEventTypeName(stored.getEventType())
+                .convertToAPI(stored);
+            assertThat(apiEvent.getEntity()).usingRecursiveComparison().isEqualTo(signal);
+            assertStoredJson(stored, "signal", new SignalJpaJsonConverter(), signal);
         }
     }
 
@@ -642,6 +604,7 @@ class EventsTransientPayloadCleanupPersistenceTest {
             entityManager.persist(event);
         }
         entityManager.flush();
+        entityManager.clear();
         return events;
     }
 
@@ -705,5 +668,100 @@ class EventsTransientPayloadCleanupPersistenceTest {
                 );
             }
         }
+    }
+
+    @Test
+    void should_commitAuditCleanupAndCandidateDeletionUsingJpaTransactionManager() {
+        String processId = "worker-audit-success";
+        var events = seed(processId, "app");
+        entityManager.getTransaction().commit();
+        var repository = workerRepository();
+        var cutoff = OffsetDateTime.now();
+        var candidate = new VariableCleanupCandidate(processId, VariableCleanupType.AUDIT, cutoff.minusHours(2));
+        repository.insertAll(List.of(candidate));
+        var processor = new VariableCleanupCandidateProcessor(repository);
+        var cleanup = workerCleanup();
+        var transaction = new TransactionTemplate(new JpaTransactionManager(factory.getObject()));
+
+        transaction.executeWithoutResult(status -> processor.cleanup(candidate, cutoff, cleanup));
+
+        entityManager.clear();
+        assertThat(candidateCount(processId)).isZero();
+        assertThat(storedPayloadEvents(events)).allSatisfy(event ->
+            assertThat(event.isVariablePayloadEmpty()).isTrue()
+        );
+    }
+
+    @Test
+    void should_rollbackAuditCleanupWhenCandidateDeletionFailsUsingJpaTransactionManager() {
+        String processId = "worker-audit-failure";
+        var events = seed(processId, "app");
+        entityManager.getTransaction().commit();
+        var repository = spy(workerRepository());
+        var cutoff = OffsetDateTime.now();
+        var candidate = new VariableCleanupCandidate(processId, VariableCleanupType.AUDIT, cutoff.minusHours(2));
+        repository.insertAll(List.of(candidate));
+        willThrow(new IllegalStateException("delete failed")).given(repository).delete(candidate);
+        var processor = new VariableCleanupCandidateProcessor(repository);
+        var cleanup = workerCleanup();
+        var transaction = new TransactionTemplate(new JpaTransactionManager(factory.getObject()));
+
+        assertThatThrownBy(() ->
+            transaction.executeWithoutResult(status -> processor.cleanup(candidate, cutoff, cleanup))
+        ).hasMessage("delete failed");
+
+        entityManager.clear();
+        assertThat(candidateCount(processId)).isEqualTo(1);
+        assertThat(storedPayloadEvents(events)).allSatisfy(event ->
+            assertThat(event.isVariablePayloadEmpty()).isFalse()
+        );
+    }
+
+    private List<VariablePayloadEvent> storedPayloadEvents(List<AuditEventEntity> events) {
+        return events
+            .stream()
+            .filter(VariablePayloadEvent.class::isInstance)
+            .map(event -> entityManager.find(event.getClass(), event.getId()))
+            .map(VariablePayloadEvent.class::cast)
+            .toList();
+    }
+
+    private EventsRuntimeVariableCleanup workerCleanup() {
+        var manager = SharedEntityManagerCreator.createSharedEntityManager(factory.getObject());
+        var configuration = new AuditJPAStreamsAutoConfiguration();
+        var writer = configuration.auditPayloadBatchWriter(manager);
+        return configuration.auditPayloadCleanup(
+            manager,
+            100,
+            List.of(
+                configuration.auditVariablePayloadUpdateStrategy(writer),
+                configuration.auditIntegrationPayloadUpdateStrategy(writer),
+                configuration.auditMessagePayloadUpdateStrategy(writer),
+                configuration.auditSignalPayloadUpdateStrategy(writer)
+            )
+        );
+    }
+
+    private JdbcVariableCleanupCandidateRepository workerRepository() {
+        var jdbc = new JdbcTemplate(factory.getDataSource());
+        jdbc.execute(
+            """
+            create table if not exists process_variable_cleanup (
+                process_instance_id varchar(255) not null,
+                cleanup_type varchar(16) not null,
+                emitted_at timestamp(6) with time zone not null,
+                primary key (process_instance_id, cleanup_type)
+            )
+            """
+        );
+        return new JdbcVariableCleanupCandidateRepository(jdbc, 100);
+    }
+
+    private int candidateCount(String processId) {
+        return new JdbcTemplate(factory.getDataSource()).queryForObject(
+            "select count(*) from process_variable_cleanup where process_instance_id = ?",
+            Integer.class,
+            processId
+        );
     }
 }

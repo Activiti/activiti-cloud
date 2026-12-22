@@ -18,7 +18,6 @@ package org.activiti.cloud.services.audit.jpa.cleanup.variable.transientpolicy;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.activiti.cloud.common.properties.VariableRetentionPolicy;
@@ -58,28 +57,13 @@ public class EventsTransientRuntimeVariableCleanup implements EventsRuntimeVaria
     }
 
     @Override
-    public void cleanup(List<AuditEventEntity> receivedEvents) {
-        var cleanedProcesses = new HashSet<String>();
-        for (AuditEventEntity event : receivedEvents) {
-            if (event.endsProcessInstance()) {
-                String processInstanceId = event.getProcessInstanceId();
-                if (processInstanceId != null && cleanedProcesses.add(processInstanceId)) {
-                    cleanProcess(processInstanceId, event.getAppName());
-                }
-            }
-        }
-    }
-
-    private void cleanProcess(String processInstanceId, String appName) {
+    public void cleanup(String processInstanceId) {
         long startTime = System.currentTimeMillis();
-        LOGGER.info(
-            "Starting Audit payload cleanup for processInstanceId={} appName={} startTime={}",
+        LOGGER.debug(
+            "Starting Audit payload cleanup for processInstanceId={} startTime={}",
             processInstanceId,
-            appName,
             startTime
         );
-        entityManager.flush();
-        entityManager.clear();
         var eventsProcessed = new LinkedHashMap<String, Integer>();
         Long lastId = null;
         List<AuditEventEntity> events;
@@ -112,10 +96,9 @@ public class EventsTransientRuntimeVariableCleanup implements EventsRuntimeVaria
         } while (events.size() == pageSize);
         long endTime = System.currentTimeMillis();
         LOGGER.info(
-            "Executed Audit payload cleanup for processInstanceId={} appName={}: eventsProcessed={}, " +
+            "Executed Audit payload cleanup for processInstanceId={}: eventsProcessed={}, " +
                 "startTime={}, endTime={}, elapsedMs={}",
             processInstanceId,
-            appName,
             eventsProcessed,
             startTime,
             endTime,
@@ -123,6 +106,7 @@ public class EventsTransientRuntimeVariableCleanup implements EventsRuntimeVaria
         );
     }
 
+    @SuppressWarnings("java:S2077")
     private List<AuditEventEntity> findEvents(String processInstanceId, Long lastId) {
         String query = """
         select e from AuditEvent e

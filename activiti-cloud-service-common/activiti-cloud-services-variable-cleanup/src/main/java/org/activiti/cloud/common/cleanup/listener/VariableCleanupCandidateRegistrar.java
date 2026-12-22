@@ -13,10 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup;
+package org.activiti.cloud.common.cleanup.listener;
 
 import java.util.HashSet;
 import java.util.Set;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
+import org.activiti.cloud.common.model.entity.VariableCleanupCandidate;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 

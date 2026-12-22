@@ -15,8 +15,10 @@
  */
 package org.activiti.cloud.common.cleanup;
 
-public record VariableCleanupCandidateRequest(
-    String processInstanceId,
-    VariableCleanupType cleanupType,
-    long emittedAt
-) {}
+import org.activiti.cloud.common.properties.VariableRetentionPolicy;
+
+public interface RuntimeVariableCleanup {
+    boolean supports(VariableRetentionPolicy policy);
+
+    void cleanup(String processInstanceId);
+}

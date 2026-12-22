@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.activiti.cloud.common.cleanup;
+package org.activiti.cloud.common.cleanup.listener;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -27,6 +27,9 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.activiti.cloud.common.cleanup.config.VariableCleanupAutoConfiguration;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidateRequest;
+import org.activiti.cloud.common.model.event.VariableCleanupCandidatesEvent;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

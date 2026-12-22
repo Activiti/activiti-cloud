@@ -16,6 +16,9 @@
 package org.activiti.cloud.services.query.events.handlers.cleanup.variable.transientpolicy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.spy;
 
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -25,11 +28,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.activiti.api.runtime.model.impl.ProcessInstanceImpl;
-import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
-import org.activiti.cloud.api.process.model.impl.events.CloudProcessCancelledEventImpl;
-import org.activiti.cloud.api.process.model.impl.events.CloudProcessCompletedEventImpl;
-import org.activiti.cloud.api.process.model.impl.events.CloudProcessStartedEventImpl;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupCandidateProcessor;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
+import org.activiti.cloud.common.model.entity.VariableCleanupCandidate;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
 import org.activiti.cloud.services.query.model.IntegrationContextEntity;
 import org.activiti.cloud.services.query.model.ProcessInstanceEntity;
 import org.activiti.cloud.services.query.model.ProcessVariableEntity;
@@ -45,10 +47,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -106,41 +113,26 @@ class QueryTransientPayloadCleanupPersistenceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "root", "child", "linked" })
-    void should_clearOnlyCompletedProcessPayloads(String relationship) {
-        verifyOnlyTerminatingProcessPayloadsAreCleared("completed", relationship);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "root", "child", "linked" })
-    void should_clearOnlyCancelledProcessPayloads(String relationship) {
-        verifyOnlyTerminatingProcessPayloadsAreCleared("cancelled", relationship);
-    }
-
-    private void verifyOnlyTerminatingProcessPayloadsAreCleared(String state, String relationship) {
+    @CsvSource(value = { "NULL,target,NULL", "parent,parent,NULL", "NULL,target,parent" }, nullValues = "NULL")
+    void should_clearOnlyRequestedProcessPayloads(String parentId, String rootId, String linkedProcessId) {
         seed("target");
         seed("parent");
         seed("child");
         seed("linked");
         var storedProcess = entityManager.find(ProcessInstanceEntity.class, "target");
-        storedProcess.setParentId(relationship.equals("child") ? "parent" : null);
-        storedProcess.setRootProcessInstanceId(relationship.equals("child") ? "parent" : "target");
-        storedProcess.setLinkedProcessInstanceId(relationship.equals("linked") ? "parent" : null);
-        var process = new ProcessInstanceImpl();
-        process.setId("target");
-        process.setRootProcessInstanceId(relationship.equals("child") ? "parent" : "target");
-        process.setParentId(relationship.equals("child") ? "parent" : null);
-        CloudRuntimeEvent<?, ?> terminal = state.equals("completed")
-            ? new CloudProcessCompletedEventImpl(process)
-            : new CloudProcessCancelledEventImpl(process);
+        storedProcess.setParentId(parentId);
+        storedProcess.setRootProcessInstanceId(rootId);
+        storedProcess.setLinkedProcessInstanceId(linkedProcessId);
+        entityManager.flush();
+        entityManager.clear();
         var cleanup = new QueryTransientRuntimeVariableCleanup(entityManager);
 
         Instant started = Instant.now();
-        cleanup.cleanup(List.of(terminal, terminal));
+        cleanup.cleanup("target");
         Instant finished = Instant.now();
         assertCleanupTimestamp("target", started, finished);
 
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("target");
 
         assertThat(count("ProcessVariable", "target")).isZero();
         assertThat(count("TaskVariable", "target")).isZero();
@@ -169,24 +161,7 @@ class QueryTransientPayloadCleanupPersistenceTest {
     }
 
     @Test
-    void should_preservePayloads_whenProcessIsStillRunning() {
-        seed("running");
-        var process = new ProcessInstanceImpl();
-        process.setId("running");
-
-        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
-            List.of(new CloudProcessStartedEventImpl(process))
-        );
-
-        assertThat(entityManager.find(ProcessInstanceEntity.class, "running").getLastVariableCleanup()).isNull();
-        assertThat(entityManager.find(TaskEntity.class, "task-running").getLastVariableCleanup()).isNull();
-        assertThat(count("ProcessVariable", "running")).isEqualTo(1);
-        assertThat(count("TaskVariable", "running")).isEqualTo(1);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = { "completed", "cancelled" })
-    void should_clearAllIntegrationContexts_withoutLoadingEntities(String state) {
+    void should_clearAllIntegrationContexts_withoutLoadingEntities() {
         seed("target");
         seed("other");
         for (int i = 0; i < 110; i++) {
@@ -205,17 +180,12 @@ class QueryTransientPayloadCleanupPersistenceTest {
         var standaloneTask = new TaskEntity();
         standaloneTask.setId("standalone");
         entityManager.persist(standaloneTask);
-        var process = new ProcessInstanceImpl();
-        process.setId("target");
-        CloudRuntimeEvent<?, ?> terminal = state.equals("completed")
-            ? new CloudProcessCompletedEventImpl(process)
-            : new CloudProcessCancelledEventImpl(process);
         entityManager.flush();
         entityManager.clear();
         var statistics = factory.getObject().unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
-        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup("target");
 
         assertThat(statistics.getEntityLoadCount()).isZero();
         assertThat(
@@ -276,12 +246,8 @@ class QueryTransientPayloadCleanupPersistenceTest {
             .setParameter("outbound", outbound)
             .executeUpdate();
         entityManager.clear();
-        var process = new ProcessInstanceImpl();
-        process.setId("target");
 
-        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
-            List.of(new CloudProcessCompletedEventImpl(process))
-        );
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup("target");
 
         var context = entityManager.find(IntegrationContextEntity.class, "integration-target");
         assertThat(context.getInBoundVariables()).isEmpty();
@@ -309,13 +275,9 @@ class QueryTransientPayloadCleanupPersistenceTest {
         }
         entityManager.getTransaction().commit();
         entityManager.getTransaction().begin();
-        var process = new ProcessInstanceImpl();
-        process.setId(processId);
 
         Instant started = Instant.now();
-        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(
-            List.of(new CloudProcessCompletedEventImpl(process))
-        );
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(processId);
         Instant finished = Instant.now();
         assertCleanupTimestamp(processId, started, finished);
         assertThat(count("ProcessVariable", processId)).isZero();
@@ -341,9 +303,8 @@ class QueryTransientPayloadCleanupPersistenceTest {
         assertThat(entityManager.find(TaskEntity.class, "task-" + processId).getProcessVariables()).hasSize(1);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "completed", "cancelled" })
-    void should_recordCleanupTimestamp_whenProcessHasNoPayloads(String state) {
+    @Test
+    void should_recordCleanupTimestamp_whenProcessHasNoPayloads() {
         var process = new ProcessInstanceEntity();
         process.setId("empty");
         entityManager.persist(process);
@@ -354,10 +315,9 @@ class QueryTransientPayloadCleanupPersistenceTest {
         entityManager.flush();
         assertThat(process.getLastVariableCleanup()).isNull();
         assertThat(task.getLastVariableCleanup()).isNull();
-        var terminal = terminalEvent("empty", state);
 
         Instant started = Instant.now();
-        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup(List.of(terminal));
+        new QueryTransientRuntimeVariableCleanup(entityManager).cleanup("empty");
         Instant finished = Instant.now();
 
         assertCleanupTimestamp("empty", started, finished);
@@ -365,13 +325,11 @@ class QueryTransientPayloadCleanupPersistenceTest {
         assertThat(count("TaskVariable", "empty")).isZero();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = { "completed", "cancelled" })
-    void should_refreshCleanupTimestamp_whenCleanupRunsAgain(String state) {
+    @Test
+    void should_refreshCleanupTimestamp_whenCleanupRunsAgain() {
         seed("repeated");
-        var terminal = terminalEvent("repeated", state);
         var cleanup = new QueryTransientRuntimeVariableCleanup(entityManager);
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("repeated");
         Instant previous = Instant.parse("2000-01-01T00:00:00Z");
         entityManager
             .createNativeQuery("update process_instance set last_variable_cleanup = :previous where id = 'repeated'")
@@ -384,7 +342,7 @@ class QueryTransientPayloadCleanupPersistenceTest {
         entityManager.clear();
 
         Instant started = Instant.now();
-        cleanup.cleanup(List.of(terminal));
+        cleanup.cleanup("repeated");
         Instant finished = Instant.now();
 
         assertCleanupTimestamp("repeated", started, finished);
@@ -393,15 +351,8 @@ class QueryTransientPayloadCleanupPersistenceTest {
         );
     }
 
-    private CloudRuntimeEvent<?, ?> terminalEvent(String processId, String state) {
-        var process = new ProcessInstanceImpl();
-        process.setId(processId);
-        return state.equals("completed")
-            ? new CloudProcessCompletedEventImpl(process)
-            : new CloudProcessCancelledEventImpl(process);
-    }
-
     private void assertCleanupTimestamp(String processId, Instant started, Instant finished) {
+        entityManager.clear();
         var process = entityManager.find(ProcessInstanceEntity.class, processId);
         assertThat(process.getLastVariableCleanup()).isBetween(started.minusMillis(1), finished.plusMillis(1));
         var stored = (OffsetDateTime) entityManager
@@ -454,5 +405,86 @@ class QueryTransientPayloadCleanupPersistenceTest {
         context.setErrorMessage("execution error");
         entityManager.persist(context);
         entityManager.flush();
+        entityManager.clear();
+    }
+
+    @Test
+    void should_commitQueryCleanupAndCandidateDeletionUsingJpaTransactionManager() {
+        String processId = "worker-query-success";
+        seed(processId);
+        entityManager.getTransaction().commit();
+        var repository = workerRepository();
+        var cutoff = OffsetDateTime.now(ZoneOffset.UTC);
+        var candidate = new VariableCleanupCandidate(processId, VariableCleanupType.QUERY, cutoff.minusHours(2));
+        repository.insertAll(List.of(candidate));
+        var processor = new VariableCleanupCandidateProcessor(repository);
+        var cleanup = new QueryTransientRuntimeVariableCleanup(
+            SharedEntityManagerCreator.createSharedEntityManager(factory.getObject())
+        );
+        var transaction = new TransactionTemplate(new JpaTransactionManager(factory.getObject()));
+
+        transaction.executeWithoutResult(status -> processor.cleanup(candidate, cutoff, cleanup));
+
+        entityManager.clear();
+        assertThat(candidateCount(processId)).isZero();
+        assertThat(count("ProcessVariable", processId)).isZero();
+        assertThat(count("TaskVariable", processId)).isZero();
+        assertThat(entityManager.find(ProcessInstanceEntity.class, processId).getLastVariableCleanup()).isNotNull();
+        assertThat(
+            entityManager.find(IntegrationContextEntity.class, "integration-" + processId).getInBoundVariables()
+        ).isEmpty();
+    }
+
+    @Test
+    void should_rollbackQueryCleanupWhenCandidateDeletionFailsUsingJpaTransactionManager() {
+        String processId = "worker-query-failure";
+        seed(processId);
+        entityManager.getTransaction().commit();
+        var repository = spy(workerRepository());
+        var cutoff = OffsetDateTime.now(ZoneOffset.UTC);
+        var candidate = new VariableCleanupCandidate(processId, VariableCleanupType.QUERY, cutoff.minusHours(2));
+        repository.insertAll(List.of(candidate));
+        willThrow(new IllegalStateException("delete failed")).given(repository).delete(candidate);
+        var processor = new VariableCleanupCandidateProcessor(repository);
+        var cleanup = new QueryTransientRuntimeVariableCleanup(
+            SharedEntityManagerCreator.createSharedEntityManager(factory.getObject())
+        );
+        var transaction = new TransactionTemplate(new JpaTransactionManager(factory.getObject()));
+
+        assertThatThrownBy(() ->
+            transaction.executeWithoutResult(status -> processor.cleanup(candidate, cutoff, cleanup))
+        ).hasMessage("delete failed");
+
+        entityManager.clear();
+        assertThat(candidateCount(processId)).isEqualTo(1);
+        assertThat(count("ProcessVariable", processId)).isEqualTo(1);
+        assertThat(count("TaskVariable", processId)).isEqualTo(1);
+        assertThat(entityManager.find(ProcessInstanceEntity.class, processId).getLastVariableCleanup()).isNull();
+        assertThat(
+            entityManager.find(IntegrationContextEntity.class, "integration-" + processId).getInBoundVariables()
+        ).containsEntry("input", "secret");
+    }
+
+    private JdbcVariableCleanupCandidateRepository workerRepository() {
+        var jdbc = new JdbcTemplate(factory.getDataSource());
+        jdbc.execute(
+            """
+            create table if not exists process_variable_cleanup (
+                process_instance_id varchar(255) not null,
+                cleanup_type varchar(16) not null,
+                emitted_at timestamp(6) with time zone not null,
+                primary key (process_instance_id, cleanup_type)
+            )
+            """
+        );
+        return new JdbcVariableCleanupCandidateRepository(jdbc, 100);
+    }
+
+    private int candidateCount(String processId) {
+        return new JdbcTemplate(factory.getDataSource()).queryForObject(
+            "select count(*) from process_variable_cleanup where process_instance_id = ?",
+            Integer.class,
+            processId
+        );
     }
 }

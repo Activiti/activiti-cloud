@@ -21,14 +21,19 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import org.activiti.cloud.api.model.shared.events.CloudRuntimeEvent;
-import org.activiti.cloud.common.cleanup.config.VariableCleanupProperties;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupCandidateProcessor;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupJob;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
 import org.activiti.cloud.common.messaging.config.PartitionedChannelGracefulShutdown;
 import org.activiti.cloud.common.messaging.functional.FunctionBinding;
 import org.activiti.cloud.common.messaging.functional.IdempotentConsumer;
+import org.activiti.cloud.common.model.entity.VariableCleanupType;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.activiti.cloud.services.query.app.QueryConsumerChannels;
 import org.activiti.cloud.services.query.app.QueryConsumerMessageHandler;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContext;
 import org.activiti.cloud.services.query.events.handlers.QueryEventHandlerContextOptimizer;
+import org.activiti.cloud.services.query.events.handlers.cleanup.variable.QueryRuntimeVariableCleanup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -36,6 +41,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.stream.binding.InputBindingLifecycle;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -67,6 +73,21 @@ public class QueryConsumerAutoConfiguration {
         "partitionedQueryConsumerIntegrationFlowInput";
     public static final String PARTITIONED_QUERY_CONSUMER_ERROR_CHANNEL = "partitionedQueryConsumerErrorChannel";
     public static final String QUERY_CONSUMER_GRACEFUL_SHUTDOWN = "queryConsumerGracefulShutdown";
+
+    @Bean
+    @ConditionalOnMissingBean(name = "queryVariableCleanupJob")
+    @ConditionalOnProperty(
+        name = "activiti.cloud.processing-data.variables.retention-policy",
+        havingValue = "TRANSIENT"
+    )
+    public VariableCleanupJob queryVariableCleanupJob(
+        JdbcVariableCleanupCandidateRepository repository,
+        VariableCleanupCandidateProcessor processor,
+        VariableCleanupProperties properties,
+        QueryRuntimeVariableCleanup cleanup
+    ) {
+        return new VariableCleanupJob(repository, processor, properties, VariableCleanupType.QUERY, cleanup);
+    }
 
     @Bean
     InitializingBean queryConsumerAutoConfigurationInfo(

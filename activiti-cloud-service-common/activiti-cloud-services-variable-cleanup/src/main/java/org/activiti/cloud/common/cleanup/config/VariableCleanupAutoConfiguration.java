@@ -16,9 +16,11 @@
 package org.activiti.cloud.common.cleanup.config;
 
 import javax.sql.DataSource;
-import org.activiti.cloud.common.cleanup.JdbcVariableCleanupCandidateRepository;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRegistrar;
-import org.activiti.cloud.common.cleanup.VariableCleanupCandidateRegistrationListener;
+import org.activiti.cloud.common.cleanup.job.VariableCleanupCandidateProcessor;
+import org.activiti.cloud.common.cleanup.listener.VariableCleanupCandidateRegistrar;
+import org.activiti.cloud.common.cleanup.listener.VariableCleanupCandidateRegistrationListener;
+import org.activiti.cloud.common.cleanup.repository.JdbcVariableCleanupCandidateRepository;
+import org.activiti.cloud.common.properties.VariableCleanupProperties;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -29,6 +31,8 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @SuppressWarnings("java:S1118")
 @AutoConfiguration(after = DataSourceAutoConfiguration.class)
@@ -36,13 +40,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class VariableCleanupAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
+    @EnableScheduling
     @ConditionalOnClass(JdbcTemplate.class)
     @ConditionalOnBean(DataSource.class)
     @ConditionalOnProperty(
         name = "activiti.cloud.processing-data.variables.retention-policy",
         havingValue = "TRANSIENT"
     )
-    static class JdbcRegistrationConfiguration {
+    static class JdbcCleanupConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
@@ -62,6 +67,23 @@ public class VariableCleanupAutoConfiguration {
             JdbcVariableCleanupCandidateRepository repository
         ) {
             return new VariableCleanupCandidateRegistrar(repository);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        public VariableCleanupCandidateProcessor variableCleanupCandidateProcessor(
+            JdbcVariableCleanupCandidateRepository repository
+        ) {
+            return new VariableCleanupCandidateProcessor(repository);
+        }
+
+        @Bean(defaultCandidate = false)
+        @ConditionalOnMissingBean(name = "variableCleanupTaskScheduler")
+        public ThreadPoolTaskScheduler variableCleanupTaskScheduler() {
+            var scheduler = new ThreadPoolTaskScheduler();
+            scheduler.setPoolSize(2);
+            scheduler.setThreadNamePrefix("variable-cleanup-");
+            return scheduler;
         }
 
         @Bean
