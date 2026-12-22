@@ -10,6 +10,8 @@ on:
     types:
       - labeled
 
+permissions: {}
+
 jobs:
   check:
     uses: Alfresco/alfresco-build-tools/.github/workflows/pr-review-check.yml@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0

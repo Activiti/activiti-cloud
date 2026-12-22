@@ -202,7 +202,7 @@
 
     <!-- plugin versions -->
     <assertj-assertions-generator-maven-plugin.version>2.0.0</assertj-assertions-generator-maven-plugin.version>
-    <build-helper-maven-plugin.version>3.6.2</build-helper-maven-plugin.version>
+    <build-helper-maven-plugin.version>3.9.0</build-helper-maven-plugin.version>
     <exec-maven-plugin.version>1.6.0</exec-maven-plugin.version>
     <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
@@ -228,7 +228,7 @@
     <org-json.version>20260814</org-json.version>
 
     <!-- dependencies versions -->
-    <hibernate.version>7.4.17.Final</hibernate.version>
+    <hibernate.version>7.4.18.Final</hibernate.version>
     <!-- Temporary Dependency. Remove when Hibernate version for Java 25 is available -->
     <byte-buddy.version>1.18.17</byte-buddy.version>
     <!-- End Temporary Dependency -->

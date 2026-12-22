@@ -36,6 +36,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Authenticate with Cloudsmith
         uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
