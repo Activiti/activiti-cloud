@@ -170,6 +170,21 @@
       <artifactId>spring-mock-mvc</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>json-path-gpath</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>json-path-jayway</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>xml-path-gpath</artifactId>
+      <scope>test</scope>
+    </dependency>
       <dependency>
           <groupId>net.javacrumbs.json-unit</groupId>
           <artifactId>json-unit-assertj</artifactId>
