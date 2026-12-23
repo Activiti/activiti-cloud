@@ -207,7 +207,7 @@
     <git-commit-id-maven-plugin.version>10.0.1</git-commit-id-maven-plugin.version>
     <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
     <license-maven-plugin.version>5.1.2</license-maven-plugin.version>
-    <third-party-license-maven-plugin.version>2.7.0</third-party-license-maven-plugin.version>
+    <third-party-license-maven-plugin.version>2.10.1</third-party-license-maven-plugin.version>
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
