@@ -100,8 +100,8 @@ activiti.describe('Runtime — Task Actions (wave 1)', () => {
 
         await activiti.step('Then the standalone task is deleted', async () => {
             expect(await taskServiceTestUser.isTaskNotFoundInRuntime(taskId)).toBe(true);
-            const queryTask = await queryServiceTestUser.tasks.getTaskById(taskId);
-            expect(queryTask?.status).toBe(TaskStatus.CANCELLED);
+            const queryTask = await queryServiceTestUser.waitForTaskStatus(taskId, TaskStatus.CANCELLED);
+            expect(queryTask.status).toBe(TaskStatus.CANCELLED);
         });
     });
 
@@ -123,8 +123,10 @@ activiti.describe('Runtime — Task Actions (wave 1)', () => {
         await activiti.step('Then the subtask is created and references another task', async () => {
             const created = await taskServiceTestUser.tasks.getTaskById(subtaskId);
             expect(created.parentTaskId?.toLowerCase()).toBe(parentTaskId.toLowerCase());
-            const querySubtask = await queryServiceTestUser.tasks.getTaskById(subtaskId);
-            expect(querySubtask?.parentTaskId?.toLowerCase()).toBe(parentTaskId.toLowerCase());
+            const querySubtask = await queryServiceTestUser.waitForTaskById(subtaskId, (task) =>
+                Boolean(task.parentTaskId)
+            );
+            expect(querySubtask.parentTaskId?.toLowerCase()).toBe(parentTaskId.toLowerCase());
         });
     });
 

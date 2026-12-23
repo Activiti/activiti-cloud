@@ -60,6 +60,34 @@ class TaskUpdatedEventHandlerTest {
     }
 
     @Test
+    void handleShouldPreserveAssignedStatusWhenAStaleUpdateSaysCreated() {
+        TaskImpl eventTask = new TaskImpl("id", "name", Task.TaskStatus.CREATED);
+        CloudTaskUpdatedEventImpl event = new CloudTaskUpdatedEventImpl(eventTask);
+        TaskEntity existingTask = new TaskEntity();
+        existingTask.setId("id");
+        existingTask.setAssignee("user");
+        when(entityManager.find(TaskEntity.class, "id")).thenReturn(existingTask);
+
+        handler.handle(event);
+
+        assertThat(existingTask.getStatus()).isEqualTo(Task.TaskStatus.ASSIGNED);
+    }
+
+    @Test
+    void handleShouldPassThroughNonAssignmentStatuses() {
+        TaskImpl eventTask = new TaskImpl("id", "name", Task.TaskStatus.SUSPENDED);
+        CloudTaskUpdatedEventImpl event = new CloudTaskUpdatedEventImpl(eventTask);
+        TaskEntity existingTask = new TaskEntity();
+        existingTask.setId("id");
+        existingTask.setAssignee("user");
+        when(entityManager.find(TaskEntity.class, "id")).thenReturn(existingTask);
+
+        handler.handle(event);
+
+        assertThat(existingTask.getStatus()).isEqualTo(Task.TaskStatus.SUSPENDED);
+    }
+
+    @Test
     void getHandledEventShouldReturnTaskUpdatedEvent() {
         //when
         String handledEvent = handler.getHandledEvent();

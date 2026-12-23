@@ -47,6 +47,8 @@ import org.activiti.cloud.services.query.app.repository.ProcessDefinitionReposit
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceHierarchyRepository;
 import org.activiti.cloud.services.query.app.repository.ProcessInstanceRepository;
 import org.activiti.cloud.services.query.app.repository.ServiceTaskRepository;
+import org.activiti.cloud.services.query.app.repository.TaskAssignmentEventReceiptRepository;
+import org.activiti.cloud.services.query.app.repository.TaskAssignmentHistoryRepository;
 import org.activiti.cloud.services.query.app.repository.TaskCandidateGroupRepository;
 import org.activiti.cloud.services.query.app.repository.TaskCandidateUserRepository;
 import org.activiti.cloud.services.query.app.repository.TaskRepository;
@@ -57,6 +59,8 @@ import org.activiti.cloud.services.query.model.BPMNSequenceFlowEntity;
 import org.activiti.cloud.services.query.model.ProcessInstanceEntity;
 import org.activiti.cloud.services.query.model.ProcessVariableEntity;
 import org.activiti.cloud.services.query.model.ServiceTaskEntity;
+import org.activiti.cloud.services.query.model.TaskAssignmentEventReceiptEntity;
+import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
 import org.activiti.cloud.services.query.model.TaskEntity;
 import org.activiti.cloud.services.security.TaskLookupRestrictionService;
 import org.activiti.core.common.spring.security.policies.SecurityPoliciesManager;
@@ -128,6 +132,12 @@ public class ProcessInstanceEntityDeleteControllerIT {
     private TaskRepository taskRepository;
 
     @MockitoBean
+    private TaskAssignmentHistoryRepository taskAssignmentHistoryRepository;
+
+    @MockitoBean
+    private TaskAssignmentEventReceiptRepository taskAssignmentEventReceiptRepository;
+
+    @MockitoBean
     private VariableRepository variableRepository;
 
     @MockitoBean
@@ -187,8 +197,18 @@ public class ProcessInstanceEntityDeleteControllerIT {
         List<ServiceTaskEntity> serviceTasks = new ArrayList<>(processInstanceEntity.getServiceTasks());
         List<BPMNActivityEntity> activities = new ArrayList<>(processInstanceEntity.getActivities());
         List<BPMNSequenceFlowEntity> sequenceFlows = new ArrayList<>(processInstanceEntity.getSequenceFlows());
+        String taskId = tasks.get(0).getId();
+        Set<String> taskIds = Set.of(taskId);
+        List<TaskAssignmentHistoryEntity> history = List.of(
+            new TaskAssignmentHistoryEntity("assignment-event", taskId, "admin", null, "user", "ASSIGNED", 1L)
+        );
+        List<TaskAssignmentEventReceiptEntity> receipts = List.of(
+            new TaskAssignmentEventReceiptEntity("assignment-event", taskId)
+        );
 
         given(taskRepository.findByProcessInstanceIdIn(anyCollection())).willReturn(tasks);
+        given(taskAssignmentHistoryRepository.findByTaskIdIn(taskIds)).willReturn(history);
+        given(taskAssignmentEventReceiptRepository.findByTaskIdIn(taskIds)).willReturn(receipts);
         given(variableRepository.findByProcessInstanceIdIn(anyCollection())).willReturn(variables);
         given(serviceTaskRepository.findByProcessInstanceIdIn(anyCollection())).willReturn(serviceTasks);
         given(bpmnActivityRepository.findByProcessInstanceIdIn(anyCollection())).willReturn(activities);
@@ -200,6 +220,8 @@ public class ProcessInstanceEntityDeleteControllerIT {
             //then
             .andExpect(status().isOk());
 
+        verify(taskAssignmentHistoryRepository).deleteAll(history);
+        verify(taskAssignmentEventReceiptRepository).deleteAll(receipts);
         verify(taskRepository).deleteAll(tasks);
         verify(variableRepository).deleteAll(variables);
         verify(bpmnActivityRepository).deleteAll(activities);

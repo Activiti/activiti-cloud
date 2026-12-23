@@ -121,9 +121,10 @@ public class CloudEventsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public TaskAuditServiceInfoAppender taskAuditServiceInfoAppender(
-        SecurityContextPrincipalProvider securityContextPrincipalProvider
+        SecurityContextPrincipalProvider securityContextPrincipalProvider,
+        PrincipalIdentityProvider principalIdentityProvider
     ) {
-        return new TaskAuditServiceInfoAppender(securityContextPrincipalProvider);
+        return new TaskAuditServiceInfoAppender(securityContextPrincipalProvider, principalIdentityProvider);
     }
 
     @Bean
