@@ -19,15 +19,24 @@ Running on GH Actions.
 
 For Dependabot PRs to be validated by CI, the label "CI" should be added to the PR.
 
+Requires the following variables to be set:
+
+| Name              | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| BOT_APP_CLIENT_ID | Client ID of the GitHub App used to push tags and open/merge PRs |
+
+The GitHub App must be installed on `Activiti/activiti-cloud`, `Activiti/activiti-cloud-full-chart`
+and `Alfresco/hxp-common-libraries` with read & write access to Contents, Pull requests and Issues.
+
 Requires the following secrets to be set:
 
-| Name                         | Description                        |
-| ---------------------------- | ---------------------------------- |
-| BOT_GITHUB_TOKEN             | Token to launch other builds on GH |
-| BOT_GITHUB_USERNAME          | Username to issue propagation PRs  |
-| DOCKERHUB_USERNAME           | Docker Hub repository username     |
-| DOCKERHUB_PASSWORD           | Docker Hub repository password     |
-| SLACK_NOTIFICATION_BOT_TOKEN | Token to notify slack on failure   |
+| Name                         | Description                         |
+| ---------------------------- | ----------------------------------- |
+| BOT_APP_PRIVATE_KEY          | Private key of the GitHub App       |
+| BOT_GITHUB_USERNAME          | Git author name for release commits |
+| DOCKERHUB_USERNAME           | Docker Hub repository username      |
+| DOCKERHUB_PASSWORD           | Docker Hub repository password      |
+| SLACK_NOTIFICATION_BOT_TOKEN | Token to notify slack on failure    |
 
 CI publishes Maven artifacts to Cloudsmith only: preview snapshots go to `activiti-snapshots`, and develop alpha releases go to `activiti-releases`.
 
