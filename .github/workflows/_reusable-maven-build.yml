@@ -39,12 +39,12 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate with Cloudsmith
-        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+        uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@bc83ce4d3adcca77baf64c2974584bc1209b7104 # v19.27.1
         with:
           oidc-namespace: ${{ vars.CLOUDSMITH_NAMESPACE }}
           verify-auth: "true"
 
-      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+      - uses: Alfresco/alfresco-build-tools/.github/actions/maven-build@bc83ce4d3adcca77baf64c2974584bc1209b7104 # v19.27.1
         with:
           java-version: '25'
           java-distribution: 'corretto'
