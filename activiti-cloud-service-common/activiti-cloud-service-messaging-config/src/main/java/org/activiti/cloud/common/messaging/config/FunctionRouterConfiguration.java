@@ -112,9 +112,15 @@ public class FunctionRouterConfiguration {
             if (declarable instanceof Queue queue) {
                 Optional.ofNullable(queue.getName())
                     .filter(it -> it.startsWith(queuePrefix))
-                    .ifPresent(name ->
-                        queue.addArgument(QUEUE_MASTER_LOCATOR, QueueBuilder.LeaderLocator.clientLocal.getValue())
-                    );
+                    .ifPresent(name -> {
+                        queue.addArgument(QUEUE_MASTER_LOCATOR, QueueBuilder.LeaderLocator.clientLocal.getValue());
+
+                        if (messagingProperties.getRabbitmq().getQuorum().isEnabled()) {
+                            // Force auto-delete/anonymous queues to classic so broker default_queue_type=quorum doesn't reject them
+                            queue.addArgument("x-queue-type", "classic");
+                            queue.addArgument("x-expires", 30000);
+                        }
+                    });
             }
 
             return declarable;

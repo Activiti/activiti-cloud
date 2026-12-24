@@ -18,10 +18,13 @@ package org.activiti.cloud.common.messaging.config;
 import com.rabbitmq.client.ConnectionFactory;
 import java.util.Optional;
 import org.activiti.cloud.common.messaging.ActivitiCloudMessagingProperties;
+import org.springframework.amqp.core.DeclarableCustomizer;
+import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.listener.AbstractMessageListenerContainer;
 import org.springframework.amqp.rabbit.listener.MessageListenerContainer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.stream.config.ListenerContainerCustomizer;
@@ -45,6 +48,19 @@ public class ActivitiCloudMessagingAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass({ ConnectionFactory.class, MessageListenerContainer.class })
     static class ActivitiCloudMessagingRabbitConfiguration {
+
+        @Bean
+        @ConditionalOnBooleanProperty("activiti.cloud.messaging.rabbitmq.quorum.enabled")
+        public DeclarableCustomizer anonymousQuorumQueueCustomizer() {
+            return declarable -> {
+                if (declarable instanceof Queue queue && queue.isAutoDelete()) {
+                    // Force auto-delete/anonymous queues to classic so broker default_queue_type=quorum doesn't reject them
+                    queue.addArgument("x-queue-type", "classic");
+                    queue.addArgument("x-expires", 30000);
+                }
+                return declarable;
+            };
+        }
 
         @Bean
         ListenerContainerCustomizer<MessageListenerContainer> activitiRabbitMqMessageListenerContainerCustomizer(

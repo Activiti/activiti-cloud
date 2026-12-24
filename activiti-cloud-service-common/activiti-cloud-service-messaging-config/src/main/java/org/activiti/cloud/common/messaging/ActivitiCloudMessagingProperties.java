@@ -143,6 +143,8 @@ public class ActivitiCloudMessagingProperties {
 
         private String prefix;
 
+        private QuorumProperties quorum = new QuorumProperties();
+
         public Boolean getMissingAnonymousQueuesFatal() {
             return missingAnonymousQueuesFatal;
         }
@@ -181,6 +183,27 @@ public class ActivitiCloudMessagingProperties {
 
         public void setPrefix(String prefix) {
             this.prefix = prefix;
+        }
+
+        public QuorumProperties getQuorum() {
+            return quorum;
+        }
+
+        public void setQuorum(QuorumProperties quorum) {
+            this.quorum = quorum;
+        }
+
+        public static class QuorumProperties {
+
+            private boolean enabled;
+
+            public boolean isEnabled() {
+                return this.enabled;
+            }
+
+            public void setEnabled(boolean enabled) {
+                this.enabled = enabled;
+            }
         }
     }
 
