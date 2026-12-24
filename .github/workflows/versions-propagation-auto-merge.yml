@@ -7,10 +7,20 @@ on:
 
 jobs:
   versions-propagation-auto-merge:
+    if: github.event.label.name == 'updatebot'
     runs-on: ubuntu-latest
     steps:
+      # Auto-merge must use an App token (not GITHUB_TOKEN) so the merge triggers a build.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: Alfresco/alfresco-build-tools/.github/actions/automate-propagation@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
-          auto-merge-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          auto-merge-token: ${{ steps.app-token.outputs.token }}
           approval-token: ${{ secrets.GITHUB_TOKEN }}
           pr-author-login: ${{ vars.HXPS_GIT_USERNAME }}

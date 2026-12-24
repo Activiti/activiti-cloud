@@ -28,6 +28,9 @@ env:
 jobs:
   pre-checks:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       skip: ${{ steps.dependabot.outputs.result }}
       skip-tests: ${{ steps.check-skip-tests.outputs.result }}
@@ -43,14 +46,14 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
-          gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          gh-token: ${{ github.token }}
           actor: "dependabot[bot]"
           label: github_actions
       - name: Check skip tests
         id: check-skip-tests
         uses: Alfresco/alfresco-build-tools/.github/actions/github-pr-check-metadata@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
-          gh-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          gh-token: ${{ github.token }}
           label: skip-tests
       - name: pre-commit
         uses: Alfresco/alfresco-build-tools/.github/actions/pre-commit@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
@@ -73,9 +76,20 @@ jobs:
       version: ${{ steps.export-version.outputs.version }}
       ref: ${{ steps.export-ref.outputs.ref }}
     steps:
+      # The tag must be pushed with an App token (not GITHUB_TOKEN) so that it
+      # triggers create-github-prerelease.yaml.
+      - name: Create GitHub App token
+        id: app-token
+        if: github.event_name == 'push'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token || github.token }}
 
       # maven-tag runs Maven with --settings settings.xml, so its mirror needs Cloudsmith credentials.
       - name: Authenticate with Cloudsmith
@@ -135,7 +149,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.create-tag.outputs.ref }}
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
       # -pl <aggregator> does NOT include its submodules in a filtered reactor.
       # Enumerate every pom.xml under common parents so leaf modules (and tests) are in the reactor.
@@ -231,7 +244,6 @@ jobs:
       matrix-json: ${{ needs.scan-image-dirs.outputs.transformed-json }}
       ref: ${{ needs.create-tag.outputs.ref }}
     secrets:
-      BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
 
@@ -248,7 +260,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.create-tag.outputs.ref }}
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
 
       - name: Authenticate with Cloudsmith
         uses: Alfresco/alfresco-build-tools/.github/actions/cloudsmith-auth@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
@@ -284,7 +295,6 @@ jobs:
       matrix-json: ${{ needs.scan-image-dirs.outputs.transformed-json }}
       ref: ${{ needs.create-tag.outputs.ref }}
     secrets:
-      BOT_GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
 
@@ -342,6 +352,7 @@ jobs:
       actions: read
       contents: read
       id-token: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -362,8 +373,8 @@ jobs:
           sonar-project: Activiti_activiti-cloud
           sonar-organization: activiti
           m2-uploaded-group-path: ~/.m2/repository/org/activiti/cloud
-          ghcr-username: ${{ secrets.BOT_GITHUB_USERNAME }}
-          ghcr-password: ${{ secrets.BOT_GITHUB_TOKEN }}
+          ghcr-username: ${{ github.actor }}
+          ghcr-password: ${{ secrets.GITHUB_TOKEN }}
           java-version: '25'
           maven-version: ${{ env.MAVEN_VERSION }}
 
@@ -476,7 +487,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.create-tag.outputs.ref }}
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
       - uses: ./.github/actions/maven-deploy
         with:
           version: ${{ needs.create-tag.outputs.version }}
@@ -519,7 +529,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.create-tag.outputs.ref }}
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
       - uses: ./.github/actions/maven-deploy
         with:
           version: ${{ needs.create-tag.outputs.version }}
@@ -536,6 +545,18 @@ jobs:
       VERSION: ${{ needs.create-tag.outputs.version }}
       DEVELOPMENT_BRANCH: ${{ github.ref_name }}
     steps:
+      # Downstream repos from .jx/updatebot*.yaml; keep in sync.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: Alfresco
+          repositories: hxp-common-libraries
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
@@ -543,8 +564,8 @@ jobs:
           auto-merge: "true"
           labels: "be-propagation,${{ env.DEVELOPMENT_BRANCH }}"
           base-branch-name: ${{ env.DEVELOPMENT_BRANCH }}
-          git-username: ${{ vars.HXPS_GIT_USERNAME }}
-          git-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          git-username: x-access-token
+          git-token: ${{ steps.app-token.outputs.token }}
           git-author-name: ${{ vars.HXPS_GIT_USERNAME }}
           git-author-email: ${{ vars.HXPS_GIT_EMAIL }}
           gpg-private-key: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_PRIVATE_KEY }}
@@ -576,6 +597,18 @@ jobs:
       - name: Use preview updatebot config
         shell: bash
         run: cp .jx/updatebot-preview.yaml .jx/updatebot.yaml
+      # Downstream repos from .jx/updatebot*.yaml; keep in sync.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: Alfresco
+          repositories: hxp-common-libraries
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         env:
           ACTIVITI_CLOUD_VERSION: ${{ needs.create-tag.outputs.version }}
@@ -586,8 +619,8 @@ jobs:
           auto-merge: "false"
           labels: "do-not-merge,preview-source-pr-${{ github.event.pull_request.number }}"
           base-branch-name: ${{ env.DEVELOPMENT_BRANCH }}
-          git-username: ${{ vars.HXPS_GIT_USERNAME }}
-          git-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          git-username: x-access-token
+          git-token: ${{ steps.app-token.outputs.token }}
           git-author-name: ${{ vars.HXPS_GIT_USERNAME }}
           git-author-email: ${{ vars.HXPS_GIT_EMAIL }}
           gpg-private-key: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_PRIVATE_KEY }}
@@ -604,7 +637,7 @@ jobs:
         id: source-pr-state
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           SOURCE_PR_NUMBER: ${{ github.event.pull_request.number }}
           SOURCE_REPO: ${{ github.repository }}
         run: |
@@ -619,7 +652,7 @@ jobs:
         with:
           source-pr-number: ${{ github.event.pull_request.number }}
           source-pr-state: ${{ steps.source-pr-state.outputs.state }}
-          github-token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          github-token: ${{ steps.app-token.outputs.token }}
 
   propagate-helm:
     runs-on: ubuntu-latest
@@ -633,12 +666,24 @@ jobs:
       FULL_CHART_BASE_BRANCH: develop
       FULL_CHART_PR_BRANCH: update-docker-images-${{ needs.create-tag.outputs.version }}
     steps:
+      # Push the branch and open the PR in the full chart repo.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          owner: Activiti
+          repositories: activiti-cloud-full-chart
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: ${{ env.FULL_CHART_DIR }}
           repository: Activiti/activiti-cloud-full-chart
           ref: ${{ env.FULL_CHART_BASE_BRANCH }}
-          token: ${{ secrets.BOT_GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
       - name: Update image tags in Helm chart
         working-directory: ${{ env.FULL_CHART_DIR }}/charts/activiti-cloud-full-example
         run: |
@@ -688,7 +733,7 @@ jobs:
         if: steps.commit.outputs.changed == 'true'
         working-directory: ${{ env.FULL_CHART_DIR}}
         env:
-          GITHUB_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           git push origin "$FULL_CHART_PR_BRANCH"
           gh pr create --fill --base "$FULL_CHART_BASE_BRANCH" --label updatebot --head "$(git branch --show-current)"
