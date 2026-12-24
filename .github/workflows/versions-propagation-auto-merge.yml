@@ -23,4 +23,5 @@ jobs:
         with:
           auto-merge-token: ${{ steps.app-token.outputs.token }}
           approval-token: ${{ secrets.GITHUB_TOKEN }}
-          pr-author-login: ${{ vars.HXPS_GIT_USERNAME }}
+          # Activiti/Activiti opens version bump PRs as the activiti-ci-bot App.
+          pr-author-login: 'activiti-ci-bot[bot]'
