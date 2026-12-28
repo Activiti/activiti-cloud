@@ -84,25 +84,20 @@ runs:
           exit 0
         fi
 
-        # Build the createCommitOnBranch file changes from the staged diff.
-        additions='[]'
+        # Build the createCommitOnBranch file changes from the staged diff. The
+        # contents go through files because they can exceed the per-argument
+        # size limit of the command line.
+        additions_file="$work_dir/additions.jsonl"
+        deletions_file="$work_dir/deletions.jsonl"
+        : > "$additions_file"
+        : > "$deletions_file"
         while IFS= read -r -d '' path; do
-          additions="$(jq -c --arg path "$path" --rawfile contents <(base64 -w0 -- "$path") \
-            '. + [{path: $path, contents: $contents}]' <<<"$additions")"
+          jq -cn --arg path "$path" --rawfile contents <(base64 -w0 -- "$path") \
+            '{path: $path, contents: $contents}' >> "$additions_file"
         done < <(git diff --cached --no-renames --name-only -z --diff-filter=ACMT)
-
-        deletions='[]'
         while IFS= read -r -d '' path; do
-          deletions="$(jq -c --arg path "$path" '. + [{path: $path}]' <<<"$deletions")"
+          jq -cn --arg path "$path" '{path: $path}' >> "$deletions_file"
         done < <(git diff --cached --no-renames --name-only -z --diff-filter=D)
-
-        # Create the branch from the base commit, or reset it when it exists,
-        # so the signed commit always sits directly on top of the base.
-        if ! gh api "repos/$TARGET_REPO/git/refs" \
-            -f "ref=refs/heads/$HEAD_BRANCH" -f "sha=$base_sha" --silent 2>/dev/null; then
-          gh api -X PATCH "repos/$TARGET_REPO/git/refs/heads/$HEAD_BRANCH" \
-            -f "sha=$base_sha" -F force=true --silent
-        fi
 
         commit_message="${COMMIT_MESSAGE:-$PR_TITLE}"
         headline="${commit_message%%$'\n'*}"
@@ -111,17 +106,24 @@ runs:
           message_body="${commit_message#*$'\n'}"
         fi
 
+        # Create the signed commit on a temporary branch first, so the live
+        # head branch (and its open PR) is only moved once the commit exists.
+        tmp_branch="${HEAD_BRANCH}-tmp-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        trap 'gh api -X DELETE "repos/$TARGET_REPO/git/refs/heads/$tmp_branch" --silent 2>/dev/null || true' EXIT
+        gh api "repos/$TARGET_REPO/git/refs" \
+          -f "ref=refs/heads/$tmp_branch" -f "sha=$base_sha" --silent
+
         jq -n \
           --arg query 'mutation($input: CreateCommitOnBranchInput!) {
             createCommitOnBranch(input: $input) { commit { oid url } }
           }' \
           --arg repo "$TARGET_REPO" \
-          --arg branch "$HEAD_BRANCH" \
+          --arg branch "$tmp_branch" \
           --arg oid "$base_sha" \
           --arg headline "$headline" \
           --arg body "$message_body" \
-          --argjson additions "$additions" \
-          --argjson deletions "$deletions" \
+          --slurpfile additions "$additions_file" \
+          --slurpfile deletions "$deletions_file" \
           '{query: $query, variables: {input: {
             branch: {repositoryNameWithOwner: $repo, branchName: $branch},
             expectedHeadOid: $oid,
@@ -129,7 +131,17 @@ runs:
             fileChanges: {additions: $additions, deletions: $deletions}
           }}}' > "$work_dir/commit.json"
 
-        gh api graphql --input "$work_dir/commit.json" --jq '.data.createCommitOnBranch.commit.url'
+        commit_oid="$(gh api graphql --input "$work_dir/commit.json" \
+          --jq '.data.createCommitOnBranch.commit.oid')"
+        echo "Signed commit $commit_oid"
+
+        # Point the head branch directly at the finished commit, creating it
+        # when it does not exist yet.
+        if ! gh api -X PATCH "repos/$TARGET_REPO/git/refs/heads/$HEAD_BRANCH" \
+            -f "sha=$commit_oid" -F force=true --silent 2>/dev/null; then
+          gh api "repos/$TARGET_REPO/git/refs" \
+            -f "ref=refs/heads/$HEAD_BRANCH" -f "sha=$commit_oid" --silent
+        fi
 
         pr_number="$(gh pr list --repo "$TARGET_REPO" --head "$HEAD_BRANCH" --base "$BASE_BRANCH" \
           --state open --json number --jq '.[0].number // empty')"
@@ -143,6 +155,11 @@ runs:
         fi
 
         if [[ -n "$PR_LABELS" ]]; then
+          # gh fails on labels that do not exist yet; create the missing ones.
+          IFS=',' read -ra labels <<< "$PR_LABELS"
+          for label in "${labels[@]}"; do
+            gh label create "$label" --repo "$TARGET_REPO" --color ededed 2>/dev/null || true
+          done
           gh pr edit "$pr_url" --add-label "$PR_LABELS"
         fi
 

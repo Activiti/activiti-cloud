@@ -566,7 +566,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           repository: Alfresco/hxp-common-libraries
           base-branch: ${{ env.DEVELOPMENT_BRANCH }}
-          head-branch: update-activiti-cloud-${{ env.VERSION }}
+          head-branch: update-activiti-cloud-version-${{ env.DEVELOPMENT_BRANCH }}
           title: "Update activiti-cloud to ${{ env.VERSION }}"
           labels: "be-propagation,${{ env.DEVELOPMENT_BRANCH }},updatebot"
           change-script: |
