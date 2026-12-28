@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - develop
+      - fix/AAE-59723-github-app-token # TEMP: revert before merge
     types:
       - opened
       - reopened
