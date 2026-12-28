@@ -558,18 +558,18 @@ jobs:
           permission-pull-requests: write
           permission-issues: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
         with:
-          version: ${{ needs.create-tag.outputs.version }}
-          auto-merge: "true"
-          labels: "be-propagation,${{ env.DEVELOPMENT_BRANCH }}"
-          base-branch-name: ${{ env.DEVELOPMENT_BRANCH }}
-          git-username: x-access-token
-          git-token: ${{ steps.app-token.outputs.token }}
-          git-author-name: ${{ vars.HXPS_GIT_USERNAME }}
-          git-author-email: ${{ vars.HXPS_GIT_EMAIL }}
-          gpg-private-key: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_PRIVATE_KEY }}
-          gpg-private-key-fingerprint: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_FINGERPRINT }}
+          persist-credentials: false
+      - uses: ./.github/actions/propagate-signed-pr
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repository: Alfresco/hxp-common-libraries
+          base-branch: ${{ env.DEVELOPMENT_BRANCH }}
+          head-branch: update-activiti-cloud-${{ env.VERSION }}
+          title: "Update activiti-cloud to ${{ env.VERSION }}"
+          labels: "be-propagation,${{ env.DEVELOPMENT_BRANCH }},updatebot"
+          change-script: |
+            sed -i "s|<activiti-cloud.version>.*</activiti-cloud.version>|<activiti-cloud.version>${VERSION}</activiti-cloud.version>|g" pom.xml
 
   propagate-preview:
     runs-on: ubuntu-latest
@@ -592,12 +592,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - name: Use preview updatebot config
-        shell: bash
-        run: cp .jx/updatebot-preview.yaml .jx/updatebot.yaml
-      # Downstream repos from .jx/updatebot*.yaml; keep in sync.
+      # Downstream repos must match the App token scope; keep in sync with pr-closed.yaml.
       - name: Create GitHub App token
         id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -609,27 +605,30 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
-      - uses: Alfresco/alfresco-build-tools/.github/actions/jx-updatebot-pr@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+      - uses: ./.github/actions/propagate-signed-pr
         env:
           ACTIVITI_CLOUD_VERSION: ${{ needs.create-tag.outputs.version }}
           BUILD_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         with:
-          pull-request-title: "Preview snapshot PR: activiti-cloud ${{ needs.create-tag.outputs.version }} from ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          version: ${{ needs.create-tag.outputs.version }}
-          auto-merge: "false"
+          token: ${{ steps.app-token.outputs.token }}
+          repository: Alfresco/hxp-common-libraries
+          base-branch: ${{ env.DEVELOPMENT_BRANCH }}
+          head-branch: preview-source-pr-${{ github.event.pull_request.number }}
+          title: "Preview snapshot PR: activiti-cloud ${{ needs.create-tag.outputs.version }} from ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
           labels: "do-not-merge,preview-source-pr-${{ github.event.pull_request.number }}"
-          base-branch-name: ${{ env.DEVELOPMENT_BRANCH }}
-          git-username: x-access-token
-          git-token: ${{ steps.app-token.outputs.token }}
-          git-author-name: ${{ vars.HXPS_GIT_USERNAME }}
-          git-author-email: ${{ vars.HXPS_GIT_EMAIL }}
-          gpg-private-key: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_PRIVATE_KEY }}
-          gpg-private-key-fingerprint: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_FINGERPRINT }}
-          commit-message: "Preview snapshot PR: activiti-cloud ${{ needs.create-tag.outputs.version }} from ${{ github.server_url }}/${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          change-script: |
+            sed -i "s|<activiti-cloud.version>.*</activiti-cloud.version>|<activiti-cloud.version>${ACTIVITI_CLOUD_VERSION}</activiti-cloud.version>|g" pom.xml
+            # Always produce a diff so re-runs on the same PR version are picked up.
+            # Without this, sed would be a no-op when the version string hasn't changed
+            # (e.g. every commit on PR #1234 produces the same 0.0.1-PR-1234-SNAPSHOT),
+            # leaving no file change, no new commit and a stale downstream PR.
+            printf "activiti-cloud.version=%s\nbuild.run.id=%s\n" \
+              "${ACTIVITI_CLOUD_VERSION}" "${BUILD_RUN_ID}" \
+              > preview-build.properties
 
       # This build can be queued by a push that lands before the source PR is
       # merged/closed. If that happens, the on-close cleanup job may already
-      # have run and finished by the time jx-updatebot-pr creates the preview
+      # have run and finished by the time the propagation action creates the preview
       # PR above, leaving a fresh orphaned preview PR behind. Re-check the
       # source PR's state now (after creation, not before) and self-close
       # anything just created if it's no longer open.
@@ -662,7 +661,6 @@ jobs:
     if: github.event_name == 'push' && github.ref_name == 'develop'
     env:
       VERSION: ${{ needs.create-tag.outputs.version }}
-      FULL_CHART_DIR: full-chart
       FULL_CHART_BASE_BRANCH: develop
       FULL_CHART_PR_BRANCH: update-docker-images-${{ needs.create-tag.outputs.version }}
     steps:
@@ -680,63 +678,25 @@ jobs:
           permission-issues: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ${{ env.FULL_CHART_DIR }}
-          repository: Activiti/activiti-cloud-full-chart
-          ref: ${{ env.FULL_CHART_BASE_BRANCH }}
-          token: ${{ steps.app-token.outputs.token }}
-      - name: Update image tags in Helm chart
-        working-directory: ${{ env.FULL_CHART_DIR }}/charts/activiti-cloud-full-example
-        run: |
-          git checkout -b "$FULL_CHART_PR_BRANCH"
-          yq -i e '.runtime-bundle.image.tag = env(VERSION)' values.yaml
-          yq -i e '.activiti-cloud-query.image.tag = env(VERSION)' values.yaml
-          yq -i e '.activiti-cloud-consumer.image.tag = env(VERSION)' values.yaml
-          yq -i e '.activiti-cloud-connector.image.tag = env(VERSION)' values.yaml
-          yq -i e '.activiti-cloud-identity-adapter.image.tag = env(VERSION)' values.yaml
-
+          persist-credentials: false
       - uses: Alfresco/alfresco-build-tools/.github/actions/setup-helm-docs@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
-      - name: Update helm docs
-        working-directory: ${{ env.FULL_CHART_DIR}}
-        run: helm-docs
-
-      - name: Configure commit signing
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_PRIVATE_KEY }}
-          GPG_PRIVATE_KEY_FINGERPRINT: ${{ secrets.HXPS_GIT_COMMIT_SIGNING_FINGERPRINT }}
-          GIT_USERNAME: ${{ vars.HXPS_GIT_USERNAME }}
-          GIT_USEREMAIL: ${{ vars.HXPS_GIT_EMAIL }}
-        run: |
-          GNUPGHOME="$(mktemp -d)"
-          chmod 700 "$GNUPGHOME"
-          export GNUPGHOME
-          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
-          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --yes --pinentry-mode loopback --import
-          git config --global user.name "$GIT_USERNAME"
-          git config --global user.email "$GIT_USEREMAIL"
-          git config --global user.signingkey "$GPG_PRIVATE_KEY_FINGERPRINT"
-          git config --global commit.gpgsign true
-
-      - name: Commit signed chart changes
-        id: commit
-        working-directory: ${{ env.FULL_CHART_DIR }}
-        run: |
-          git add -u
-          if git diff --cached --quiet; then
-            echo "No chart changes to commit; skipping."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            git commit -m "Update docker image tags to $VERSION"
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Create propagation PR
-        if: steps.commit.outputs.changed == 'true'
-        working-directory: ${{ env.FULL_CHART_DIR}}
-        env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
-        run: |
-          git push origin "$FULL_CHART_PR_BRANCH"
-          gh pr create --fill --base "$FULL_CHART_BASE_BRANCH" --label updatebot --head "$(git branch --show-current)"
+      - uses: ./.github/actions/propagate-signed-pr
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repository: Activiti/activiti-cloud-full-chart
+          base-branch: ${{ env.FULL_CHART_BASE_BRANCH }}
+          head-branch: ${{ env.FULL_CHART_PR_BRANCH }}
+          title: "Update docker image tags to ${{ env.VERSION }}"
+          labels: updatebot
+          change-script: |
+            cd charts/activiti-cloud-full-example
+            yq -i e '.runtime-bundle.image.tag = env(VERSION)' values.yaml
+            yq -i e '.activiti-cloud-query.image.tag = env(VERSION)' values.yaml
+            yq -i e '.activiti-cloud-consumer.image.tag = env(VERSION)' values.yaml
+            yq -i e '.activiti-cloud-connector.image.tag = env(VERSION)' values.yaml
+            yq -i e '.activiti-cloud-identity-adapter.image.tag = env(VERSION)' values.yaml
+            cd ../..
+            helm-docs
 
   notify:
     runs-on: ubuntu-latest
