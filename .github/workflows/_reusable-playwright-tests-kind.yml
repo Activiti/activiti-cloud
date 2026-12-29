@@ -111,11 +111,15 @@ jobs:
           path: .git/activiti-cloud-full-chart
           key: activiti-full-chart-${{ env.ACTIVITI_CLOUD_FULL_CHART_RELEASE_BRANCH }}-${{ inputs.version }}
 
+      - name: Generate RabbitMQ credentials
+        if: steps.pw-profile.outputs.messaging-broker == 'rabbitmq'
+        run: bash scripts/ci/kind/rabbitmq-credentials.sh "${RUNNER_TEMP}/rabbitmq-credentials.yaml"
+
       - name: Install release (${{ matrix.profile }})
         env:
           EXTRA_VALUES_FILES: >-
             ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml
-            ${{ steps.pw-profile.outputs.messaging-broker == 'rabbitmq' && format('{0}/scripts/ci/kind/rabbitmq-values.yaml', github.workspace) || '' }}
+            ${{ steps.pw-profile.outputs.messaging-broker == 'rabbitmq' && format('{0}/scripts/ci/kind/rabbitmq-values.yaml {1}/rabbitmq-credentials.yaml', github.workspace, runner.temp) || '' }}
         run: bash scripts/ci/install-preview-release.sh
 
       - name: (kafka,partitioned) Checks that consumers can be a different number from partitions
