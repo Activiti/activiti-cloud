@@ -4,6 +4,7 @@ on:
     types: [labeled]
     branches:
       - develop
+      - '[0-9]+.[0-9]+.x'
 
 jobs:
   versions-propagation-auto-merge:
