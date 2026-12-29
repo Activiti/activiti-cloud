@@ -49,7 +49,7 @@ Parallel graph: **build-common**, per-image **build** / **test**, and **BOM** al
 | `maven-test`                   | 4 matrix cells                  | `mvn verify -Dmaven.install.skip=true` per docker image (tests without second install)                                               |
 | `sonar`                        | ✓                               | Download `target*` + `m2*`, `compile`, then `sonar:sonar` (test cells upload `target-test-*` so build `target-*` is not overwritten) |
 | `playwright-tests`             | 7 matrix cells                  | Helm + full Playwright suite per broker profile                                                                                      |
-| `playwright-tests-kind`        | 7 matrix cells                  | Same profiles on a disposable kind cluster; non-blocking (not in `build-summary` or `publish` needs) |
+| `playwright-tests-kind`        | 7 matrix cells                  | Same profiles on a disposable kind cluster; non-blocking (not in `build-summary` or `publish` needs)                                 |
 | `build-summary`                | ✓                               | Merge gate (build, tests, coverage, Playwright)                                                                                      |
 | `delete-test-images`           | ✓                               | Delete stale PR Docker tags before fresh push (parallel with builds)                                                                 |
 | `publish`                      | ✓ (push / preview PR)           | Maven deploy after `build-summary` green (tag/commit on push via `create-tag`)                                                       |
