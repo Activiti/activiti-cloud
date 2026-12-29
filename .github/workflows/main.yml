@@ -379,7 +379,7 @@ jobs:
           java-version: '25'
           maven-version: ${{ env.MAVEN_VERSION }}
 
-  # Non-blocking kind lane: intentionally not listed in build-summary or publish needs.
+  # Kind lane: a failure skips publish (see publish needs); not listed in build-summary.
   playwright-tests-kind:
     needs:
       - pre-checks
