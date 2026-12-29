@@ -109,7 +109,7 @@ jobs:
 
       - name: Install release (${{ matrix.profile }})
         env:
-          EXTRA_VALUES_FILES: ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml
+          EXTRA_VALUES_FILES: ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml ${{ github.workspace }}/scripts/ci/kind/rabbitmq-values.yaml
         run: bash scripts/ci/install-preview-release.sh
 
       - name: (kafka,partitioned) Checks that consumers can be a different number from partitions
