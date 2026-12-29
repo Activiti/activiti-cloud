@@ -88,9 +88,9 @@ Playwright starts after `maven-build` (Docker images pushed) and runs **in paral
 
 [`playwright-tests-kind`](../../.github/workflows/_reusable-playwright-tests-kind.yml) runs the same 7 profiles on a disposable kind cluster, alongside EKS, without AWS:
 
-- **Cluster**: [`scripts/ci/kind/`](../../scripts/ci/kind/) creates a single-node kind v0.33.0 cluster and installs Traefik 43.4.0 with host port 80 bound to 127.0.0.1. `GATEWAY_HOST` and `SSO_HOST` (`*.activiti.test`) are mapped to 127.0.0.1 in `/etc/hosts`.
+- **Cluster**: [`scripts/ci/kind/`](../../scripts/ci/kind/) creates a single-node kind v0.33.0 cluster and installs Traefik 43.3.1 with host port 80 bound to 127.0.0.1. `GATEWAY_HOST` and `SSO_HOST` (`*.activiti.test`) are mapped to 127.0.0.1 in `/etc/hosts`.
 - **Protocol**: `http` through workflow `env` (`GATEWAY_PROTOCOL`, `SSO_PROTOCOL`, `GATEWAY_HTTP=true`). EKS stays on `https`.
-- **Helm**: v3.17.3 on kind, because the Traefik chart needs it to render `networking.k8s.io/v1` Ingresses. EKS stays on v3.5.2.
+- **Helm**: v3.5.2 on kind. Traefik is pinned to 43.3.1 because 43.4.0 uses template syntax that Helm v3.5.2 cannot parse.
 - **Install**: `HELM_ATOMIC=false`, so a failed release stays up for the `kind-diagnostics-<profile>` artifact. EKS keeps `--atomic`. Both are Makefile variables whose defaults keep the EKS behavior.
 - **Reporting**: ReportPortal launch key `activiti-cloud-kind-<profile>` in the same project, environment `kind`.
 - **Teardown**: none. The runner discards the cluster. The kind lane never uses the `preview` label or `make delete`.
