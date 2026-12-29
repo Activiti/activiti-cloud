@@ -392,6 +392,31 @@ jobs:
       REPORT_PORTAL_TOKEN: ${{ secrets.REPORT_PORTAL_TOKEN }}
       REPORT_PORTAL_URL: ${{ secrets.REPORT_PORTAL_URL }}
 
+  # Non-blocking kind lane: intentionally not listed in build-summary or publish needs.
+  playwright-tests-kind:
+    needs:
+      - pre-checks
+      - create-tag
+      - maven-build
+    if: >-
+      needs.pre-checks.outputs.skip != 'true'
+      && needs.pre-checks.outputs.skip-tests != 'true'
+      && needs.maven-build.result == 'success'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/_reusable-playwright-tests-kind.yml
+    with:
+      ref: ${{ needs.create-tag.outputs.ref }}
+      version: ${{ needs.create-tag.outputs.version }}
+    secrets:
+      ACCEPTANCE_TESTUSER_PASSWORD: ${{ secrets.ACCEPTANCE_TESTUSER_PASSWORD }}
+      ACCEPTANCE_HRUSER_PASSWORD: ${{ secrets.ACCEPTANCE_HRUSER_PASSWORD }}
+      ACCEPTANCE_HRADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_HRADMIN_PASSWORD }}
+      ACCEPTANCE_PROCESSADMINUSER_PASSWORD: ${{ secrets.ACCEPTANCE_PROCESSADMINUSER_PASSWORD }}
+      ACCEPTANCE_TESTADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_TESTADMIN_PASSWORD }}
+      REPORT_PORTAL_TOKEN: ${{ secrets.REPORT_PORTAL_TOKEN }}
+      REPORT_PORTAL_URL: ${{ secrets.REPORT_PORTAL_URL }}
+
   build-summary:
     runs-on: ubuntu-latest
     name: build summary

@@ -38,7 +38,7 @@ if [[ -n "${ACCESS_TOKEN}" && -n "${GATEWAY_HOST:-}" ]]; then
   IDENTITY_SEARCH_HTTP="$(curl -sS -o /tmp/acceptance-identity-groups.json -w '%{http_code}' \
     --max-time 30 \
     -H "Authorization: Bearer ${ACCESS_TOKEN}" \
-    "https://${GATEWAY_HOST}/identity-adapter-service/v1/groups?search=sa" || echo "000")"
+    "${GATEWAY_PROTOCOL}://${GATEWAY_HOST}/identity-adapter-service/v1/groups?search=sa" || echo "000")"
   if [[ "${IDENTITY_SEARCH_HTTP}" != "200" ]]; then
     echo "::error::identity-adapter group search check failed (HTTP ${IDENTITY_SEARCH_HTTP})"
     cat /tmp/acceptance-identity-groups.json 2>/dev/null || true
@@ -52,9 +52,9 @@ if [[ -n "${ACCESS_TOKEN}" && -n "${GATEWAY_HOST:-}" ]]; then
     -H "Content-Type: application/json" \
     -X POST \
     -d '{"query":"{ __typename }"}' \
-    "https://${GATEWAY_HOST}/notifications/graphql" || echo "000")"
+    "${GATEWAY_PROTOCOL}://${GATEWAY_HOST}/notifications/graphql" || echo "000")"
   if [[ "${NOTIFICATIONS_HTTP}" != "200" ]]; then
-    echo "::error::notifications GraphQL check failed (HTTP ${NOTIFICATIONS_HTTP}) at https://${GATEWAY_HOST}/notifications/graphql — required for AAE-46640 (bundled in activiti-cloud-query)"
+    echo "::error::notifications GraphQL check failed (HTTP ${NOTIFICATIONS_HTTP}) at ${GATEWAY_PROTOCOL}://${GATEWAY_HOST}/notifications/graphql — required for AAE-46640 (bundled in activiti-cloud-query)"
     cat /tmp/acceptance-notifications-probe.txt 2>/dev/null || true
     exit 1
   fi

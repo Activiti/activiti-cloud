@@ -40,7 +40,7 @@ preview_identity_host() {
 export_preview_gateway_env() {
   export GLOBAL_GATEWAY_DOMAIN="${GLOBAL_GATEWAY_DOMAIN:-$(preview_global_gateway_domain)}"
   export GATEWAY_PROTOCOL="${GATEWAY_PROTOCOL:-https}"
-  export SSO_PROTOCOL="${SSO_PROTOCOL:-https}"
+  export SSO_PROTOCOL="${SSO_PROTOCOL:-${GATEWAY_PROTOCOL:-https}}"
   export GATEWAY_HOST="${GATEWAY_HOST:-$(preview_gateway_host "${PREVIEW_NAME}")}"
   export SSO_HOST="${SSO_HOST:-$(preview_identity_host "${PREVIEW_NAME}")}"
 }

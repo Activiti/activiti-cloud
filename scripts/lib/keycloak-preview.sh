@@ -19,7 +19,7 @@ preview_sso_token_url() {
   local global_domain
   global_domain="$(preview_global_gateway_domain)"
   local realm="${2:-activiti}"
-  echo "https://identity-${preview_name}.${global_domain}/auth/realms/${realm}/protocol/openid-connect/token"
+  echo "${SSO_PROTOCOL:-${GATEWAY_PROTOCOL:-https}}://identity-${preview_name}.${global_domain}/auth/realms/${realm}/protocol/openid-connect/token"
 }
 
 read_preview_keycloak_client_secret() {

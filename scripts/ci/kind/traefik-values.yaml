@@ -1,0 +1,13 @@
+# Activiti ingresses use the legacy nginx class annotation, so Traefik's NGINX provider serves them.
+# ClusterIP plus hostPort 80 on the kind node avoids a LoadBalancer, which needs MetalLB on kind.
+providers:
+  kubernetesIngressNGINX:
+    enabled: true
+ports:
+  web:
+    hostPort: 80
+nodeSelector:
+  ingress-ready: "true"
+service:
+  spec:
+    type: ClusterIP
