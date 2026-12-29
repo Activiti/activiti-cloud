@@ -9,7 +9,7 @@ jobs:
   versions-propagation-auto-merge:
     runs-on: ubuntu-latest
     steps:
-      - uses: Alfresco/alfresco-build-tools/.github/actions/automate-propagation@7c4c875597cb007653079e51a91b0fcfc7a0ab72 # v19.24.0
+      - uses: Alfresco/alfresco-build-tools/.github/actions/automate-propagation@7d839b9f0014fee28117769d15be7d7201263371 # v19.28.0
         with:
           auto-merge-token: ${{ secrets.BOT_GITHUB_TOKEN }}
           approval-token: ${{ secrets.GITHUB_TOKEN }}
