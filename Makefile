@@ -47,7 +47,7 @@ install: release
 			--create-namespace \
 			$(if $(filter true,$(HELM_ATOMIC)),--atomic) \
 			--wait \
-			--timeout $(or $(HELM_INSTALL_TIMEOUT),15m)
+			--timeout $(or $(HELM_INSTALL_TIMEOUT),10m)
 
 delete:
 	helm uninstall ${PREVIEW_NAME} --namespace ${PREVIEW_NAME} || echo "try to remove helm chart"
