@@ -3,8 +3,9 @@
 
 set -euo pipefail
 
-KIND_VERSION="v0.33.0"
-KIND_SHA256="aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=versions.env
+source "${SCRIPT_DIR}/versions.env"
 INSTALL_DIR="${KIND_INSTALL_DIR:-${RUNNER_TEMP:-/tmp}/bin}"
 
 mkdir -p "${INSTALL_DIR}"

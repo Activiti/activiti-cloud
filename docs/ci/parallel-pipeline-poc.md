@@ -146,7 +146,7 @@ pre-commit run --files .github/workflows/main.yml .github/workflows/_reusable-*.
 ## Related files
 
 - Workflow: [`.github/workflows/main.yml`](../../.github/workflows/main.yml)
-- Reusable: [`_reusable-maven-build.yml`](../../.github/workflows/_reusable-maven-build.yml), [`_reusable-maven-test.yml`](../../.github/workflows/_reusable-maven-test.yml), [`_reusable-playwright-tests.yml`](../../.github/workflows/_reusable-playwright-tests.yml)
+- Reusable: [`_reusable-maven-build.yml`](../../.github/workflows/_reusable-maven-build.yml), [`_reusable-maven-test.yml`](../../.github/workflows/_reusable-maven-test.yml), [`_reusable-playwright-tests-kind.yml`](../../.github/workflows/_reusable-playwright-tests-kind.yml)
 - Config: [`.github/ci/docker-image-services.json`](../../.github/ci/docker-image-services.json), [`.github/ci/playwright-profiles.json`](../../.github/ci/playwright-profiles.json)
 - Alignment: [`docs/ci/build-tools-alignment.md`](build-tools-alignment.md)
 - CI script: [`transform-docker-image-matrix.sh`](../../scripts/ci/transform-docker-image-matrix.sh)

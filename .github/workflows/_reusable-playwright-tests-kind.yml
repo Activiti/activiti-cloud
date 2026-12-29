@@ -41,6 +41,7 @@ jobs:
     name: playwright-kind (${{ matrix.profile }})
     runs-on: ubuntu-latest
     continue-on-error: true # non-blocking until the kind lane is proven green
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -80,7 +81,7 @@ jobs:
       - name: Set up Helm
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
-          version: v3.17.3
+          version: v3.5.2
 
       - name: Install kind
         run: bash scripts/ci/kind/install-kind.sh
@@ -112,7 +113,7 @@ jobs:
 
       - name: Install release (${{ matrix.profile }})
         env:
-          EXTRA_VALUES_FILES: ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml ${{ github.workspace }}/scripts/ci/kind/rabbitmq-values.yaml
+          EXTRA_VALUES_FILES: ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml
         run: bash scripts/ci/install-preview-release.sh
 
       - name: (kafka,partitioned) Checks that consumers can be a different number from partitions

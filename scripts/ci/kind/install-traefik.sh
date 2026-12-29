@@ -4,7 +4,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TRAEFIK_CHART_VERSION="43.4.0"
+# shellcheck source=versions.env
+source "${SCRIPT_DIR}/versions.env"
 
 helm repo add traefik https://traefik.github.io/charts --force-update
 helm upgrade --install traefik traefik/traefik \

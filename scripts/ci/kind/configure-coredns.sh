@@ -4,6 +4,12 @@
 set -euo pipefail
 
 TRAEFIK_SERVICE="traefik.traefik.svc.cluster.local"
+
+if [[ "$(kubectl config current-context)" != "kind-activiti" ]]; then
+  echo "Refusing to modify CoreDNS: current context is not kind-activiti" >&2
+  exit 1
+fi
+
 rewrite_rule="    rewrite stop name regex (.*)\.activiti\.test\. ${TRAEFIK_SERVICE} answer auto"
 
 corefile="$(kubectl -n kube-system get configmap coredns -o go-template='{{index .data "Corefile"}}')"

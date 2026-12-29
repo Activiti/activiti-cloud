@@ -379,31 +379,6 @@ jobs:
           java-version: '25'
           maven-version: ${{ env.MAVEN_VERSION }}
 
-  playwright-tests:
-    needs:
-      - pre-checks
-      - create-tag
-      - maven-build
-    if: >-
-      needs.pre-checks.outputs.skip != 'true'
-      && needs.pre-checks.outputs.skip-tests != 'true'
-      && needs.maven-build.result == 'success'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/_reusable-playwright-tests.yml
-    with:
-      ref: ${{ needs.create-tag.outputs.ref }}
-      version: ${{ needs.create-tag.outputs.version }}
-    secrets:
-      ACCEPTANCE_TESTUSER_PASSWORD: ${{ secrets.ACCEPTANCE_TESTUSER_PASSWORD }}
-      ACCEPTANCE_HRUSER_PASSWORD: ${{ secrets.ACCEPTANCE_HRUSER_PASSWORD }}
-      ACCEPTANCE_HRADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_HRADMIN_PASSWORD }}
-      ACCEPTANCE_PROCESSADMINUSER_PASSWORD: ${{ secrets.ACCEPTANCE_PROCESSADMINUSER_PASSWORD }}
-      ACCEPTANCE_TESTADMIN_PASSWORD: ${{ secrets.ACCEPTANCE_TESTADMIN_PASSWORD }}
-      REPORT_PORTAL_TOKEN: ${{ secrets.REPORT_PORTAL_TOKEN }}
-      REPORT_PORTAL_URL: ${{ secrets.REPORT_PORTAL_URL }}
-
   # Non-blocking kind lane: intentionally not listed in build-summary or publish needs.
   playwright-tests-kind:
     needs:
@@ -442,7 +417,6 @@ jobs:
       - maven-build-dependencies-bom
       - maven-test
       - sonar
-      - playwright-tests
     steps:
       - name: Check CI results
         if: >-
@@ -528,7 +502,7 @@ jobs:
       - maven-build
       - maven-build-dependencies-bom
       - maven-test
-      - playwright-tests
+      - playwright-tests-kind
       - delete-test-images
     if: >-
       always() && github.event_name == 'push'
@@ -542,7 +516,7 @@ jobs:
       && (
         (
           needs.maven-test.result == 'success'
-          && needs.playwright-tests.result == 'success'
+          && needs.playwright-tests-kind.result == 'success'
         )
         || needs.pre-checks.outputs.skip-tests == 'true'
       )

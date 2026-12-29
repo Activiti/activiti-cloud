@@ -6,63 +6,9 @@ on:
     types: [ closed ]
 
 env:
-  CLUSTER_NAME: activiti
-  CLUSTER_DOMAIN: envalfresco.com
   GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
 
 jobs:
-  cleanup:
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        profile:
-          - rabbitmq-partitioned-default
-          - rabbitmq-non-partitioned-default
-          - kafka-partitioned-default
-          - kafka-non-partitioned-default
-          - kafka-partitioned-override
-          - rabbitmq-non-partitioned-pdb
-          - rabbitmq-prefix-pdb
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          aws-region: us-east-2
-          role-to-assume: ${{ vars.ACTIVITI_EKS_ROLE_ARN }}
-
-      - name: Set up kubeconfig
-        run: aws eks update-kubeconfig --name "$CLUSTER_NAME"
-
-      - id: pw-profile
-        uses: ./.github/actions/load-playwright-profile-config
-        with:
-          profile: ${{ matrix.profile }}
-
-      - name: Delete preview namespace (${{ matrix.profile }})
-        shell: bash
-        env:
-          MESSAGING_BROKER: ${{ steps.pw-profile.outputs.messaging-broker }}
-          MESSAGING_PARTITIONED: ${{ steps.pw-profile.outputs.messaging-partitioned }}
-          MESSAGING_DESTINATIONS: ${{ steps.pw-profile.outputs.messaging-destinations }}
-        run: |
-          # shellcheck source=scripts/lib/preview-env.sh
-          source "${GITHUB_WORKSPACE}/scripts/lib/preview-env.sh"
-          PREVIEW_NAME="$(preview_name_from_ci_matrix \
-            "${GITHUB_PR_NUMBER}" \
-            "${GITHUB_RUN_NUMBER}" \
-            "${MESSAGING_BROKER}" \
-            "${MESSAGING_PARTITIONED}" \
-            "${MESSAGING_DESTINATIONS}")"
-          echo "PR #${{ github.event.pull_request.number }} closed — deleting ${PREVIEW_NAME}"
-          kubectl delete ns "${PREVIEW_NAME}" || true
-
   cleanup-test-images:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
