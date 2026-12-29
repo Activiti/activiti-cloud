@@ -91,6 +91,9 @@ jobs:
       - name: Install Traefik ingress
         run: bash scripts/ci/kind/install-traefik.sh
 
+      - name: Route preview hosts to Traefik inside the cluster
+        run: bash scripts/ci/kind/configure-coredns.sh
+
       - uses: ./.github/actions/setup-env-for-broker
         with:
           messaging-broker: ${{ steps.pw-profile.outputs.messaging-broker }}
