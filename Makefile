@@ -3,6 +3,8 @@ ACTIVITI_CLOUD_FULL_CHART_CHECKOUT_DIR := .git/activiti-cloud-full-chart
 ACTIVITI_CLOUD_FULL_EXAMPLE_DIR := $(ACTIVITI_CLOUD_FULL_CHART_CHECKOUT_DIR)/charts/activiti-cloud-full-example
 ACTIVITI_CLOUD_FULL_CHART_BRANCH := dependency-activiti-cloud-application-$(RELEASE_VERSION)
 ACTIVITI_CLOUD_FULL_CHART_RELEASE_BRANCH := $(or $(ACTIVITI_CLOUD_FULL_CHART_RELEASE_BRANCH),develop)
+GATEWAY_HTTP := $(or $(GATEWAY_HTTP),false)
+HELM_ATOMIC := $(or $(HELM_ATOMIC),true)
 
 updatebot/push-version:
 	$(eval ACTIVITI_CLOUD_VERSION=$(shell python -c "from xml.etree.ElementTree import parse; print(parse(open('activiti-cloud-dependencies/pom.xml')).find('.//{http://maven.apache.org/POM/4.0.0}activiti-cloud.version').text)"))
@@ -28,13 +30,13 @@ install: release
 	yq e -i '(.* | select(has("image")) | .image |select (has("pullPolicy"))).pullPolicy = "Always"' $(ACTIVITI_CLOUD_FULL_EXAMPLE_DIR)/values.yaml
 	yq e -i '(.* | select(has("liquibase")) | .liquibase.image).pullPolicy = "Always"' $(ACTIVITI_CLOUD_FULL_EXAMPLE_DIR)/values.yaml
 
-	cd $(ACTIVITI_CLOUD_FULL_EXAMPLE_DIR) && \
+	@cd $(ACTIVITI_CLOUD_FULL_EXAMPLE_DIR) && \
 		helm dep up && \
 		helm upgrade ${PREVIEW_NAME} . \
 			--install \
 			--set global.application.name=default-app \
 			--set global.keycloak.clientSecret=$(shell uuidgen) \
-			--set global.gateway.http=false \
+			--set global.gateway.http=$(GATEWAY_HTTP) \
 			--set global.gateway.domain=${GLOBAL_GATEWAY_DOMAIN} \
 			--values $(MESSAGING_BROKER)-values.yaml \
 			--values $(MESSAGING_PARTITIONED)-values.yaml \
@@ -43,9 +45,9 @@ install: release
 			$(foreach f,$(EXTRA_VALUES_FILES),--values $(f)) \
 			--namespace ${PREVIEW_NAME} \
 			--create-namespace \
-			--atomic \
+			$(if $(filter true,$(HELM_ATOMIC)),--atomic) \
 			--wait \
-			--timeout $(or $(HELM_INSTALL_TIMEOUT),15m)
+			--timeout $(or $(HELM_INSTALL_TIMEOUT),10m)
 
 delete:
 	helm uninstall ${PREVIEW_NAME} --namespace ${PREVIEW_NAME} || echo "try to remove helm chart"

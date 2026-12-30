@@ -1,4 +1,4 @@
-name: Playwright acceptance
+name: Playwright acceptance (kind)
 
 on:
   workflow_call:
@@ -27,40 +27,34 @@ on:
 
 env:
   CLUSTER_NAME: activiti
-  CLUSTER_DOMAIN: envalfresco.com
+  CLUSTER_DOMAIN: test
+  GATEWAY_PROTOCOL: http
+  SSO_PROTOCOL: http
+  GATEWAY_HTTP: 'true'
+  HELM_ATOMIC: 'false' # keeps a failed release in the kind cluster so diagnostics can inspect it
   GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
   ACTIVITI_CLOUD_FULL_CHART_RELEASE_BRANCH: develop
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   test:
-    name: playwright (${{ matrix.profile }})
+    name: playwright-kind (${{ matrix.profile }})
     runs-on: ubuntu-latest
+    continue-on-error: true # non-blocking until the kind lane is proven green
+    timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
-    concurrency:
-      group: playwright-activiti-slot-${{ matrix.concurrency-slot }}
-      queue: max
     strategy:
-      max-parallel: 4 # this is a max parallel - above that, the jobs will fail
       fail-fast: false
       matrix:
-        include:
-          - profile: rabbitmq-partitioned-default
-            concurrency-slot: 1
-          - profile: rabbitmq-non-partitioned-default
-            concurrency-slot: 2
-          - profile: kafka-partitioned-default
-            concurrency-slot: 3
-          - profile: kafka-non-partitioned-default
-            concurrency-slot: 4
-          - profile: kafka-partitioned-override
-            concurrency-slot: 3
-          - profile: rabbitmq-non-partitioned-pdb
-            concurrency-slot: 2
-          - profile: rabbitmq-prefix-pdb
-            concurrency-slot: 1
+        profile:
+          - rabbitmq-partitioned-default
+          - rabbitmq-non-partitioned-default
+          - kafka-partitioned-default
+          - kafka-non-partitioned-default
+          - kafka-partitioned-override
+          - rabbitmq-non-partitioned-pdb
+          - rabbitmq-prefix-pdb
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,14 +83,17 @@ jobs:
         with:
           version: v3.5.2
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-        with:
-          aws-region: us-east-2
-          role-to-assume: ${{ vars.ACTIVITI_EKS_ROLE_ARN }}
+      - name: Install kind
+        run: bash scripts/ci/kind/install-kind.sh
 
-      - name: Set up kubeconfig
-        run: aws eks update-kubeconfig --name "$CLUSTER_NAME"
+      - name: Create kind cluster
+        run: bash scripts/ci/kind/create-kind-cluster.sh
+
+      - name: Install Traefik ingress
+        run: bash scripts/ci/kind/install-traefik.sh
+
+      - name: Route preview hosts to Traefik inside the cluster
+        run: bash scripts/ci/kind/configure-coredns.sh
 
       - uses: ./.github/actions/setup-env-for-broker
         with:
@@ -105,19 +102,24 @@ jobs:
           messaging-destinations-option: ${{ steps.pw-profile.outputs.messaging-destinations }}
           version: ${{ inputs.version }}
 
+      - name: Map preview hosts to the kind ingress
+        run: echo "127.0.0.1 ${GATEWAY_HOST} ${SSO_HOST}" | sudo tee -a /etc/hosts
+
       - name: Cache Helm chart checkout
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .git/activiti-cloud-full-chart
           key: activiti-full-chart-${{ env.ACTIVITI_CLOUD_FULL_CHART_RELEASE_BRANCH }}-${{ inputs.version }}
 
-      - name: Delete preview for ${{ matrix.profile }}
-        if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview') }}
-        run: kubectl delete ns "$PREVIEW_NAME" || true
+      - name: Generate RabbitMQ credentials
+        if: steps.pw-profile.outputs.messaging-broker == 'rabbitmq'
+        run: bash scripts/ci/kind/rabbitmq-credentials.sh "${RUNNER_TEMP}/rabbitmq-credentials.yaml"
 
       - name: Install release (${{ matrix.profile }})
         env:
-          EXTRA_VALUES_FILES: ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml
+          EXTRA_VALUES_FILES: >-
+            ${{ github.workspace }}/scripts/ci/preview-values/pushed-counts.yaml
+            ${{ steps.pw-profile.outputs.messaging-broker == 'rabbitmq' && format('{0}/scripts/ci/kind/rabbitmq-values.yaml {1}/rabbitmq-credentials.yaml', github.workspace, runner.temp) || '' }}
         run: bash scripts/ci/install-preview-release.sh
 
       - name: (kafka,partitioned) Checks that consumers can be a different number from partitions
@@ -147,14 +149,27 @@ jobs:
       - uses: ./.github/actions/playwright-run
         with:
           script-command: "npm run test:all"
-          diagnostics-artifact-name: playwright-diagnostics-${{ matrix.profile }}
+          diagnostics-artifact-name: playwright-diagnostics-kind-${{ matrix.profile }}
           rp-token: ${{ secrets.REPORT_PORTAL_TOKEN }}
           rp-url: ${{ secrets.REPORT_PORTAL_URL }}
           rp-project: activiti-cloud
-          rp-launch-key: activiti-cloud-${{ matrix.profile }}
+          rp-launch-key: activiti-cloud-kind-${{ matrix.profile }}
           rp-trigger: ${{ github.event_name == 'pull_request' && 'PR' || 'CI' }}
-          rp-environment: activiti
+          rp-environment: kind
 
-      - name: Delete Helm release (${{ matrix.profile }})
-        if: always()
-        run: make delete
+      - name: Collect kind diagnostics
+        if: failure()
+        run: bash scripts/ci/kind/collect-kind-diagnostics.sh
+
+      - name: Collect RabbitMQ login diagnostics
+        if: failure() && steps.pw-profile.outputs.messaging-broker == 'rabbitmq'
+        run: bash scripts/ci/kind/collect-rabbitmq-login-diagnostics.sh
+
+      - name: Upload kind diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kind-diagnostics-${{ matrix.profile }}
+          path: kind-diagnostics/
+          retention-days: 7
+          if-no-files-found: ignore

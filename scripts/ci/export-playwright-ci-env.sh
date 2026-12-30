@@ -15,11 +15,11 @@ export_acceptance_test_user_env
 identity_host="${SSO_HOST}"
 export CI=true
 export GITHUB_ACTIONS=true
-export GATEWAY_PROTOCOL=https
-export GATEWAY_URL="https://${GATEWAY_HOST}"
+export GATEWAY_PROTOCOL="${GATEWAY_PROTOCOL:-https}"
+export GATEWAY_URL="${GATEWAY_PROTOCOL}://${GATEWAY_HOST}"
 export ACCEPTANCE_PROCESS_CATALOG_TIMEOUT_MS="${ACCEPTANCE_PROCESS_CATALOG_TIMEOUT_MS:-300000}"
-export SSO_PROTOCOL=https
-export SSO_HOST="https://${identity_host}/auth/realms/activiti/protocol/openid-connect/token"
+export SSO_PROTOCOL="${SSO_PROTOCOL:-${GATEWAY_PROTOCOL:-https}}"
+export SSO_HOST="${SSO_PROTOCOL}://${identity_host}/auth/realms/activiti/protocol/openid-connect/token"
 export KEYCLOAK_CLIENT_ID=activiti
 export KEYCLOAK_REALM=activiti
 export REALM=activiti

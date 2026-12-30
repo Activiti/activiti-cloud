@@ -19,10 +19,12 @@ export function getTestConfiguration(): TestConfiguration {
         const clusterName = process.env.CLUSTER_NAME || 'activiti';
         const clusterDomain = process.env.CLUSTER_DOMAIN || 'envalfresco.com';
         const globalGatewayDomain = `${clusterName}.${clusterDomain}`;
+        const gatewayProtocol = process.env.GATEWAY_PROTOCOL || 'https';
+        const ssoProtocol = process.env.SSO_PROTOCOL || gatewayProtocol;
 
         return {
-            baseURL: `https://gateway-${previewName}.${globalGatewayDomain}`,
-            identityURL: `https://identity-${previewName}.${globalGatewayDomain}`,
+            baseURL: `${gatewayProtocol}://gateway-${previewName}.${globalGatewayDomain}`,
+            identityURL: `${ssoProtocol}://identity-${previewName}.${globalGatewayDomain}`,
             isCI: true,
             usePortForwarding: false,
         };

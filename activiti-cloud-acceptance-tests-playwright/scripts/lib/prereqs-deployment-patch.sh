@@ -10,7 +10,7 @@ resolve_keycloak_patch_for_deployment() {
 
   if [[ -n "${JWT_JWK_SET_URI}" && "${dep}" == "${IDENTITY_DEP}" ]]; then
     PATCH_KEYCLOAK_URL="http://${IDENTITY_HOST}/auth"
-    PATCH_JWT_ISSUER_URI="https://${IDENTITY_HOST}/auth/realms/${KEYCLOAK_REALM:-activiti}"
+    PATCH_JWT_ISSUER_URI="${SSO_PROTOCOL:-${GATEWAY_PROTOCOL:-https}}://${IDENTITY_HOST}/auth/realms/${KEYCLOAK_REALM:-activiti}"
   fi
   export PATCH_KEYCLOAK_URL PATCH_JWT_ISSUER_URI PATCH_JWT_JWK_SET_URI PATCH_KEYCLOAK_CLIENT_TOKEN_URI
 }

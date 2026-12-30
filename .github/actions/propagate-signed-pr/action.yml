@@ -1,0 +1,168 @@
+name: Propagate change through a signed pull request
+description: >-
+  Clones a downstream repository, runs a change script, commits the result
+  through the GitHub GraphQL API (createCommitOnBranch) and opens or updates a
+  pull request. Commits created through the API are signed by GitHub, so no GPG
+  key is needed. The token must belong to a GitHub App installation with
+  contents, pull-requests and issues write access on the target repository.
+
+inputs:
+  token:
+    description: GitHub App installation token for the target repository.
+    required: true
+  repository:
+    description: Target repository in owner/name form.
+    required: true
+  base-branch:
+    description: Branch of the target repository the pull request is based on.
+    required: true
+  head-branch:
+    description: >-
+      Branch holding the change. Created from the base branch, or reset to it
+      when it already exists, so repeated runs update the same pull request.
+    required: true
+  change-script:
+    description: >-
+      Bash script run in the root of the clone. Whatever it modifies, adds or
+      deletes is committed. Variables from the job environment are available.
+    required: true
+  title:
+    description: Pull request title.
+    required: true
+  commit-message:
+    description: Commit message. Defaults to the title.
+    required: false
+    default: ""
+  body:
+    description: Pull request body.
+    required: false
+    default: ""
+  labels:
+    description: Comma separated labels to add to the pull request.
+    required: false
+    default: ""
+
+outputs:
+  changed:
+    description: "'true' when a commit was pushed, 'false' when the change script produced no diff."
+    value: ${{ steps.propagate.outputs.changed }}
+  pull-request-url:
+    description: URL of the created or updated pull request, empty when nothing changed.
+    value: ${{ steps.propagate.outputs.pull-request-url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Propagate change
+      id: propagate
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TARGET_REPO: ${{ inputs.repository }}
+        BASE_BRANCH: ${{ inputs.base-branch }}
+        HEAD_BRANCH: ${{ inputs.head-branch }}
+        CHANGE_SCRIPT: ${{ inputs.change-script }}
+        PR_TITLE: ${{ inputs.title }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        PR_BODY: ${{ inputs.body }}
+        PR_LABELS: ${{ inputs.labels }}
+      run: |
+        set -euo pipefail
+
+        work_dir="$(mktemp -d)"
+        gh repo clone "$TARGET_REPO" "$work_dir/repo" -- --depth 1 --branch "$BASE_BRANCH" --quiet
+        cd "$work_dir/repo"
+        base_sha="$(git rev-parse HEAD)"
+
+        bash -euo pipefail -c "$CHANGE_SCRIPT"
+
+        git add -A
+        if git diff --cached --quiet; then
+          echo "No changes to propagate to $TARGET_REPO."
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          echo "pull-request-url=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        # Build the createCommitOnBranch file changes from the staged diff. The
+        # contents go through files because they can exceed the per-argument
+        # size limit of the command line.
+        additions_file="$work_dir/additions.jsonl"
+        deletions_file="$work_dir/deletions.jsonl"
+        : > "$additions_file"
+        : > "$deletions_file"
+        while IFS= read -r -d '' path; do
+          jq -cn --arg path "$path" --rawfile contents <(base64 -w0 -- "$path") \
+            '{path: $path, contents: $contents}' >> "$additions_file"
+        done < <(git diff --cached --no-renames --name-only -z --diff-filter=ACMT)
+        while IFS= read -r -d '' path; do
+          jq -cn --arg path "$path" '{path: $path}' >> "$deletions_file"
+        done < <(git diff --cached --no-renames --name-only -z --diff-filter=D)
+
+        commit_message="${COMMIT_MESSAGE:-$PR_TITLE}"
+        headline="${commit_message%%$'\n'*}"
+        message_body=""
+        if [[ "$commit_message" == *$'\n'* ]]; then
+          message_body="${commit_message#*$'\n'}"
+        fi
+
+        # Create the signed commit on a temporary branch first, so the live
+        # head branch (and its open PR) is only moved once the commit exists.
+        tmp_branch="${HEAD_BRANCH}-tmp-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        trap 'gh api -X DELETE "repos/$TARGET_REPO/git/refs/heads/$tmp_branch" --silent 2>/dev/null || true' EXIT
+        gh api "repos/$TARGET_REPO/git/refs" \
+          -f "ref=refs/heads/$tmp_branch" -f "sha=$base_sha" --silent
+
+        jq -n \
+          --arg query 'mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid url } }
+          }' \
+          --arg repo "$TARGET_REPO" \
+          --arg branch "$tmp_branch" \
+          --arg oid "$base_sha" \
+          --arg headline "$headline" \
+          --arg body "$message_body" \
+          --slurpfile additions "$additions_file" \
+          --slurpfile deletions "$deletions_file" \
+          '{query: $query, variables: {input: {
+            branch: {repositoryNameWithOwner: $repo, branchName: $branch},
+            expectedHeadOid: $oid,
+            message: {headline: $headline, body: $body},
+            fileChanges: {additions: $additions, deletions: $deletions}
+          }}}' > "$work_dir/commit.json"
+
+        commit_oid="$(gh api graphql --input "$work_dir/commit.json" \
+          --jq '.data.createCommitOnBranch.commit.oid')"
+        echo "Signed commit $commit_oid"
+
+        # Point the head branch directly at the finished commit, creating it
+        # when it does not exist yet.
+        if ! gh api -X PATCH "repos/$TARGET_REPO/git/refs/heads/$HEAD_BRANCH" \
+            -f "sha=$commit_oid" -F force=true --silent 2>/dev/null; then
+          gh api "repos/$TARGET_REPO/git/refs" \
+            -f "ref=refs/heads/$HEAD_BRANCH" -f "sha=$commit_oid" --silent
+        fi
+
+        pr_number="$(gh pr list --repo "$TARGET_REPO" --head "$HEAD_BRANCH" --base "$BASE_BRANCH" \
+          --state open --json number --jq '.[0].number // empty')"
+
+        if [[ -z "$pr_number" ]]; then
+          pr_url="$(gh pr create --repo "$TARGET_REPO" --base "$BASE_BRANCH" --head "$HEAD_BRANCH" \
+            --title "$PR_TITLE" --body "$PR_BODY")"
+        else
+          gh pr edit "$pr_number" --repo "$TARGET_REPO" --title "$PR_TITLE" --body "$PR_BODY"
+          pr_url="$(gh pr view "$pr_number" --repo "$TARGET_REPO" --json url --jq .url)"
+        fi
+
+        if [[ -n "$PR_LABELS" ]]; then
+          # gh fails on labels that do not exist yet; create the missing ones.
+          IFS=',' read -ra labels <<< "$PR_LABELS"
+          for label in "${labels[@]}"; do
+            gh label create "$label" --repo "$TARGET_REPO" --color ededed 2>/dev/null || true
+          done
+          gh pr edit "$pr_url" --add-label "$PR_LABELS"
+        fi
+
+        echo "changed=true" >> "$GITHUB_OUTPUT"
+        echo "pull-request-url=$pr_url" >> "$GITHUB_OUTPUT"
+        echo "Propagation pull request: $pr_url"
