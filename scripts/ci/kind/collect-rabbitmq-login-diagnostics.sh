@@ -14,6 +14,11 @@ report() {
   echo "$*" | tee -a "${OUTPUT_FILE}"
 }
 
+broker_env_is_true() {
+  kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c "[ \"\${$1:-}\" = true ] && printf true || printf false" 2>/dev/null || echo none
+}
+
 env_info() {
   local name="$1"
   local present secret
@@ -54,6 +59,31 @@ if [[ -n "${broker_pod}" ]]; then
   printf '%s' "${rb_pw}" | kubectl exec -i -n "${NAMESPACE}" "${broker_pod}" -- \
     sh -c 'read -r pw; rabbitmqctl authenticate_user activiti "$pw" >/dev/null 2>&1'
   report "broker authenticate_user activiti with runtime-bundle password: exit=$?"
+
+  own_exit=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c 'rabbitmqctl authenticate_user "$RABBITMQ_USERNAME" "$RABBITMQ_PASSWORD" >/dev/null 2>&1; echo $?' 2>/dev/null)
+  report "broker authenticate_user with its own env credentials: exit=${own_exit:-none}"
+
+  rb_user=$(kubectl exec -n "${NAMESPACE}" "deploy/${RB_DEPLOY}" -- \
+    sh -c 'printf "%s" "${SPRING_RABBITMQ_USERNAME:-}"' 2>/dev/null)
+  broker_user=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c 'printf "%s" "${RABBITMQ_USERNAME:-}"' 2>/dev/null)
+  username_match=NO_MATCH
+  [[ -n "${rb_user}" && "${rb_user}" == "${broker_user}" ]] && username_match=MATCH
+  report "username comparison: ${username_match} runtime-bundle_is_activiti=$([[ "${rb_user}" == "activiti" ]] && echo true || echo false)"
+  unset rb_user broker_user
+
+  report "broker RABBITMQ_SECURE_PASSWORD is true: $(broker_env_is_true RABBITMQ_SECURE_PASSWORD)"
+  report "broker RABBITMQ_LOAD_DEFINITIONS is true: $(broker_env_is_true RABBITMQ_LOAD_DEFINITIONS)"
+
+  default_pass_written=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c 'grep -q "^default_pass" /opt/bitnami/rabbitmq/etc/rabbitmq/rabbitmq.conf && printf true || printf false' 2>/dev/null)
+  report "broker rabbitmq.conf has default_pass: ${default_pass_written:-none}"
+
+  broker_users=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c 'rabbitmqctl -q list_users 2>/dev/null | cut -f1' 2>/dev/null | tr '\n' ' ')
+  report "broker users (names): ${broker_users:-none}"
+
   unset rb_pw broker_pw
 fi
 
