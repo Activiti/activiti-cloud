@@ -5,3 +5,5 @@ rabbitmq:
   extraEnvVars:
     - name: RABBITMQ_MANAGEMENT_ALLOW_WEB_ACCESS
       value: "true"
+    - name: RABBITMQ_SECURE_PASSWORD
+      value: "true"

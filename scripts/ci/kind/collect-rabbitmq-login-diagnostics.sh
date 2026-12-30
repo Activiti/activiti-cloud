@@ -14,9 +14,16 @@ report() {
   echo "$*" | tee -a "${OUTPUT_FILE}"
 }
 
+as_bool() {
+  case "$1" in
+    true|false) echo "$1" ;;
+    *) echo none ;;
+  esac
+}
+
 broker_env_is_true() {
-  kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
-    sh -c "[ \"\${$1:-}\" = true ] && printf true || printf false" 2>/dev/null || echo none
+  as_bool "$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
+    sh -c "[ \"\${$1:-}\" = true ] && printf true || printf false" 2>/dev/null)"
 }
 
 env_info() {
@@ -62,7 +69,10 @@ if [[ -n "${broker_pod}" ]]; then
 
   own_exit=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
     sh -c 'rabbitmqctl authenticate_user "$RABBITMQ_USERNAME" "$RABBITMQ_PASSWORD" >/dev/null 2>&1; echo $?' 2>/dev/null)
-  report "broker authenticate_user with its own env credentials: exit=${own_exit:-none}"
+  case "${own_exit}" in
+    ''|*[!0-9]*) own_exit=none ;;
+  esac
+  report "broker authenticate_user with its own env credentials: exit=${own_exit}"
 
   rb_user=$(kubectl exec -n "${NAMESPACE}" "deploy/${RB_DEPLOY}" -- \
     sh -c 'printf "%s" "${SPRING_RABBITMQ_USERNAME:-}"' 2>/dev/null)
@@ -78,7 +88,7 @@ if [[ -n "${broker_pod}" ]]; then
 
   default_pass_written=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
     sh -c 'grep -q "^default_pass" /opt/bitnami/rabbitmq/etc/rabbitmq/rabbitmq.conf && printf true || printf false' 2>/dev/null)
-  report "broker rabbitmq.conf has default_pass: ${default_pass_written:-none}"
+  report "broker rabbitmq.conf has default_pass: $(as_bool "${default_pass_written}")"
 
   broker_users=$(kubectl exec -n "${NAMESPACE}" "${broker_pod}" -- \
     sh -c 'rabbitmqctl -q list_users 2>/dev/null | cut -f1' 2>/dev/null | tr '\n' ' ')
