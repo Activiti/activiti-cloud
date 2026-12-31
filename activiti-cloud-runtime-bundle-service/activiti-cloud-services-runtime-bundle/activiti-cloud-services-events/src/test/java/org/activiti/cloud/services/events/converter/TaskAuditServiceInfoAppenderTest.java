@@ -21,6 +21,7 @@ import static org.mockito.Mockito.when;
 import java.security.Principal;
 import java.util.Optional;
 import java.util.UUID;
+import org.activiti.api.runtime.shared.security.PrincipalIdentityProvider;
 import org.activiti.api.runtime.shared.security.SecurityContextPrincipalProvider;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.events.TaskRuntimeEvent.TaskEvents;
@@ -38,8 +39,13 @@ class TaskAuditServiceInfoAppenderTest {
 
     private static final String USERNAME_GUID = "964b5dff-173a-4ba2-947d-1db16c1236a7";
 
+    private static final String USERNAME = "testuser";
+
     @Mock
     private SecurityContextPrincipalProvider securityContextPrincipalProvider;
+
+    @Mock
+    private PrincipalIdentityProvider principalIdentityProvider;
 
     @Mock
     private Principal principal;
@@ -48,7 +54,10 @@ class TaskAuditServiceInfoAppenderTest {
 
     @BeforeEach
     void setUp() {
-        this.taskAuditServiceInfoAppender = new TaskAuditServiceInfoAppender(this.securityContextPrincipalProvider);
+        this.taskAuditServiceInfoAppender = new TaskAuditServiceInfoAppender(
+            this.securityContextPrincipalProvider,
+            this.principalIdentityProvider
+        );
         when(this.securityContextPrincipalProvider.getCurrentPrincipal()).thenReturn(Optional.of(this.principal));
     }
 
@@ -71,6 +80,34 @@ class TaskAuditServiceInfoAppenderTest {
             this.taskAuditServiceInfoAppender.appendAuditServiceInfoTo(taskCompletedEvent);
 
         assertThat(taskTaskEventsCloudRuntimeEvent.getActor()).isEqualTo("service_user");
+    }
+
+    @Test
+    void should_setActorUsername_when_principalHasUsername() {
+        when(this.principal.getName()).thenReturn(USERNAME_GUID);
+        when(this.principalIdentityProvider.getUserId(this.principal)).thenReturn(USERNAME);
+        CloudTaskCompletedEventImpl taskCompletedEvent = buildTaskCompletedEvent();
+
+        this.taskAuditServiceInfoAppender.appendAuditServiceInfoTo(taskCompletedEvent);
+
+        assertThat(taskCompletedEvent)
+            .returns(USERNAME_GUID, CloudTaskCompletedEventImpl::getActor)
+            .returns(USERNAME, CloudTaskCompletedEventImpl::getActorUsername);
+    }
+
+    @Test
+    void should_keepActor_when_usernameCannotBeResolved() {
+        when(this.principal.getName()).thenReturn(USERNAME_GUID);
+        when(this.principalIdentityProvider.getUserId(this.principal)).thenThrow(
+            new SecurityException("Invalid accessToken object instance")
+        );
+        CloudTaskCompletedEventImpl taskCompletedEvent = buildTaskCompletedEvent();
+
+        this.taskAuditServiceInfoAppender.appendAuditServiceInfoTo(taskCompletedEvent);
+
+        assertThat(taskCompletedEvent)
+            .returns(USERNAME_GUID, CloudTaskCompletedEventImpl::getActor)
+            .returns(null, CloudTaskCompletedEventImpl::getActorUsername);
     }
 
     private CloudTaskCompletedEventImpl buildTaskCompletedEvent() {

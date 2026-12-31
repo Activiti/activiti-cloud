@@ -17,6 +17,7 @@ package org.activiti.cloud.starter.tests.helper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import org.activiti.api.task.model.Task;
 import org.activiti.api.task.model.builders.TaskPayloadBuilder;
@@ -33,6 +34,7 @@ import org.activiti.cloud.api.model.shared.CloudVariableInstance;
 import org.activiti.cloud.api.process.model.impl.CandidateGroup;
 import org.activiti.cloud.api.process.model.impl.CandidateUser;
 import org.activiti.cloud.api.task.model.CloudTask;
+import org.activiti.cloud.services.rest.api.payload.AssignTasksWithReasonPayload;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.core.ParameterizedTypeReference;
@@ -45,6 +47,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import tools.jackson.databind.JsonNode;
 
 @TestComponent
 public class TaskRestTemplate {
@@ -162,6 +165,18 @@ public class TaskRestTemplate {
             HttpMethod.POST,
             new HttpEntity<>(assignTask),
             TASK_RESPONSE_TYPE
+        );
+    }
+
+    public ResponseEntity<JsonNode> adminBulkAssignTasks(AssignTasksWithReasonPayload assignTasks) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+        return testRestTemplate.exchange(
+            ADMIN_TASK_RELATIVE_URL.concat("/bulk-assign"),
+            HttpMethod.POST,
+            new HttpEntity<>(assignTasks, headers),
+            JsonNode.class
         );
     }
 

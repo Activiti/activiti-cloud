@@ -31,27 +31,37 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.activiti.cloud.alfresco.argument.resolver.AlfrescoPageRequest;
+import org.activiti.cloud.alfresco.data.domain.AlfrescoPagedModelAssembler;
 import org.activiti.cloud.api.task.model.QueryCloudTask;
 import org.activiti.cloud.services.query.app.payload.TaskSearchRequest;
 import org.activiti.cloud.services.query.app.repository.EntityFinder;
+import org.activiti.cloud.services.query.app.repository.TaskAssignmentHistoryRepository;
 import org.activiti.cloud.services.query.app.repository.TaskRepository;
 import org.activiti.cloud.services.query.model.JsonViews;
+import org.activiti.cloud.services.query.model.TaskAssignmentHistoryEntity;
 import org.activiti.cloud.services.query.model.TaskCandidateGroupEntity;
 import org.activiti.cloud.services.query.model.TaskCandidateUserEntity;
 import org.activiti.cloud.services.query.model.TaskEntity;
 import org.activiti.cloud.services.query.rest.advice.SerializationViewResponseBodyAdvice;
 import org.activiti.cloud.services.query.rest.advice.TaskControllerAdvice;
 import org.activiti.cloud.services.query.rest.assembler.TaskRepresentationModelAssembler;
+import org.activiti.cloud.services.query.rest.payload.TaskAssignmentHistoryResponse;
 import org.activiti.cloud.services.query.rest.payload.TasksQueryBody;
 import org.activiti.cloud.services.query.rest.predicate.RootTasksFilter;
 import org.activiti.cloud.services.query.rest.predicate.StandAloneTaskFilter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.querydsl.binding.QuerydslPredicate;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -64,7 +74,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(value = "/admin/v1/tasks", produces = { MediaTypes.HAL_JSON_VALUE, MediaType.APPLICATION_JSON_VALUE })
 public class TaskAdminController extends TaskControllerAdvice {
 
+    private static final int DEFAULT_ASSIGNMENT_HISTORY_PAGE_SIZE = 50;
+    private static final int MAX_ASSIGNMENT_HISTORY_PAGE_SIZE = 100;
+    private static final Sort ASSIGNMENT_HISTORY_SORT = Sort.by(Sort.Order.desc("timestamp"), Sort.Order.desc("id"));
+
     private final TaskRepository taskRepository;
+    private final TaskAssignmentHistoryRepository taskAssignmentHistoryRepository;
+    private final AlfrescoPagedModelAssembler<TaskAssignmentHistoryEntity> pagedHistoryModelAssembler;
 
     private TaskRepresentationModelAssembler taskRepresentationModelAssembler;
 
@@ -77,9 +93,13 @@ public class TaskAdminController extends TaskControllerAdvice {
         TaskRepository taskRepository,
         TaskRepresentationModelAssembler taskRepresentationModelAssembler,
         EntityFinder entityFinder,
-        TaskControllerHelper taskControllerHelper
+        TaskControllerHelper taskControllerHelper,
+        TaskAssignmentHistoryRepository taskAssignmentHistoryRepository,
+        AlfrescoPagedModelAssembler<TaskAssignmentHistoryEntity> pagedHistoryModelAssembler
     ) {
         this.taskRepository = taskRepository;
+        this.taskAssignmentHistoryRepository = taskAssignmentHistoryRepository;
+        this.pagedHistoryModelAssembler = pagedHistoryModelAssembler;
         this.taskRepresentationModelAssembler = taskRepresentationModelAssembler;
         this.entityFinder = entityFinder;
         this.taskControllerHelper = taskControllerHelper;
@@ -211,6 +231,35 @@ public class TaskAdminController extends TaskControllerAdvice {
                   .map(TaskCandidateUserEntity::getUserId)
                   .collect(Collectors.toList())
             : null;
+    }
+
+    @Operation(summary = "Get task assignment history, newest first")
+    @GetMapping("/{taskId}/assignment-history")
+    public PagedModel<EntityModel<TaskAssignmentHistoryResponse>> getAssignmentHistory(
+        @PathVariable String taskId,
+        @PageableDefault(size = DEFAULT_ASSIGNMENT_HISTORY_PAGE_SIZE) Pageable pageable
+    ) {
+        entityFinder.findById(taskRepository, taskId, "Unable to find taskEntity for the given id:'" + taskId + "'");
+        Pageable boundedPageable = boundAssignmentHistoryPageable(pageable);
+        Page<TaskAssignmentHistoryEntity> historyPage = taskAssignmentHistoryRepository.findByTaskId(
+            taskId,
+            boundedPageable
+        );
+        return pagedHistoryModelAssembler.toModel(boundedPageable, historyPage, entity ->
+            EntityModel.of(TaskAssignmentHistoryResponse.from(entity))
+        );
+    }
+
+    private static Pageable boundAssignmentHistoryPageable(Pageable pageable) {
+        int pageSize = Math.min(pageable.getPageSize(), MAX_ASSIGNMENT_HISTORY_PAGE_SIZE);
+        if (pageable instanceof AlfrescoPageRequest alfrescoPageRequest) {
+            return new AlfrescoPageRequest(
+                alfrescoPageRequest.getOffset(),
+                pageSize,
+                PageRequest.of(0, pageSize, ASSIGNMENT_HISTORY_SORT)
+            );
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageSize, ASSIGNMENT_HISTORY_SORT);
     }
 
     @RequestMapping(value = "/{taskId}/candidate-groups", method = RequestMethod.GET)
