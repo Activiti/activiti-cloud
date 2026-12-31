@@ -99,7 +99,21 @@ public class ActivitiQueryConsumerAutoConfiguration {
     @ConditionalOnMissingBean
     Supplier<JacksonJsonObjectMapper> queryConsumerJsonObjectMapperProvider(
         @Value(
-            "${activiti.cloud.query.consumer.events.json.trusted-packages:org.activiti.api,org.activiti.cloud.api,java.math,java.time}"
+            "${activiti.cloud.query.consumer.events.json.trusted-packages:" +
+                "org.activiti.api.process.model.payloads," +
+                "org.activiti.api.runtime.model.impl," +
+                "org.activiti.api.task.model.impl," +
+                "org.activiti.cloud.api.model.shared.impl," +
+                "org.activiti.cloud.api.model.shared.impl.conf," +
+                "org.activiti.cloud.api.model.shared.impl.events," +
+                "org.activiti.cloud.api.process.model.impl," +
+                "org.activiti.cloud.api.process.model.impl.events," +
+                "org.activiti.cloud.api.task.model.impl," +
+                "org.activiti.cloud.api.task.model.impl.events," +
+                "tools.jackson.databind.node," +
+                "java.math," +
+                "java.time," +
+                "java.util.concurrent.atomic}"
         ) String[] trustedPackages
     ) {
         return () -> new JacksonJsonObjectMapper(outboxMessageMapper(trustedPackages));
@@ -122,6 +136,9 @@ public class ActivitiQueryConsumerAutoConfiguration {
      * absent and a primitive blows up. {@code EXPLICIT_ONLY} keeps deserialization on the no-arg
      * constructor + setters path, so every event type round-trips without per-class annotations. The
      * {@code FAIL_ON_*} relaxations are retained as outbox forward-compatibility, not as the fix.
+     *
+     * <p>Trusted packages are matched exactly, so each subpackage must be listed. They cover message headers
+     * as well as the payload. A stored message with an untrusted type cannot be read back and blocks the outbox.
      */
     private static JsonMapper outboxMessageMapper(String[] trustedPackages) {
         final var genericMessageDeserializer = new GenericMessageJsonDeserializer();
